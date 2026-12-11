@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Image from "next/image";
 import {
   CheckCircle2,
   Clock,
@@ -23,7 +24,6 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/FormControls";
 import { StatusPill } from "@/components/ui/Badges";
-import { CertificateScroll } from "@/components/illustrations";
 import { formatPKR } from "@/lib/utils";
 
 export function VerifyForm({
@@ -136,11 +136,17 @@ export function VerifyForm({
         </div>
       </div>
 
-      {/* Right 5 columns: 200px 3D certificate scroll + live Verified preview card */}
+      {/* Right 5 columns: real academy photo + live Verified preview card */}
       <div className="lg:col-span-5 flex flex-col items-center lg:items-end gap-4">
-        <div className="w-full rounded-panel bg-surface p-6 border border-line relative overflow-visible">
-          <div className="flex justify-center -mt-12 mb-3 pointer-events-none">
-            <CertificateScroll className="w-[200px] h-[200px]" />
+        <div className="w-full rounded-panel bg-surface p-5 border border-line">
+          <div className="relative w-full h-40 rounded-[14px] overflow-hidden mb-4 border border-line">
+            <Image
+              src="/images/verify-grad.jpg"
+              alt="Forgeline Academy cohort graduates reviewing projects"
+              fill
+              sizes="(max-width: 1024px) 100vw, 420px"
+              className="object-cover"
+            />
           </div>
 
           {checked && !result ? (

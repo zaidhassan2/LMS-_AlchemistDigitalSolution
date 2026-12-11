@@ -26,6 +26,7 @@ export type Permission =
   | "certificate:view-all"
   | "message:send"
   | "analytics:view"
+  | "portal:view"
   | "profile:edit-own"
   | "receipt:download";
 
@@ -71,6 +72,7 @@ const INSTRUCTOR: Permission[] = [
 ];
 
 const STUDENT: Permission[] = [
+  "portal:view",
   "certificate:view-own",
   "message:send",
   "profile:edit-own",
@@ -119,12 +121,11 @@ export const NAV_BY_ROLE: Record<Role, NavSpec[]> = {
     { permission: "message:send", href: "/instructor/messages", label: "Messages" },
   ],
   student: [
-    { permission: "analytics:view", href: "/student", label: "Dashboard" },
-    { permission: "analytics:view", href: "/student/classes", label: "My Classes" },
-    { permission: "analytics:view", href: "/student/schedule", label: "Schedule" },
-    { permission: "analytics:view", href: "/student/assignments", label: "Assignments" },
+    { permission: "portal:view", href: "/student", label: "Dashboard" },
+    { permission: "portal:view", href: "/student/classes", label: "My Classes" },
+    { permission: "portal:view", href: "/student/schedule", label: "Schedule" },
+    { permission: "portal:view", href: "/student/assignments", label: "Assignments" },
     { permission: "message:send", href: "/student/messages", label: "Messages" },
     { permission: "certificate:view-own", href: "/student/certificate", label: "Certificate" },
-    { permission: "profile:edit-own", href: "/student/settings", label: "Profile" },
   ],
 };

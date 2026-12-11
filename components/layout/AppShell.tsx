@@ -29,14 +29,12 @@ import {
   X,
 } from "lucide-react";
 import { useAppStore } from "@/lib/store";
-import { can, NAV_BY_ROLE, ROLE_HOME } from "@/lib/auth/permissions";
-import { logout as apiLogout, login as apiLogin } from "@/lib/api/auth";
-import { DEMO_CREDENTIALS } from "@/lib/auth/demo";
+import { can, NAV_BY_ROLE } from "@/lib/auth/permissions";
+import { logout as apiLogout } from "@/lib/api/auth";
 import { Role } from "@/lib/types";
-import { ArrowCircle, Button, IconButton } from "@/components/ui/Button";
+import { ArrowCircle, IconButton } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badges";
-import { Drawer, Modal, Popover } from "@/components/ui/Overlays";
-import { Input, Select } from "@/components/ui/FormControls";
+import { Drawer, Popover } from "@/components/ui/Overlays";
 import { ProgressRing } from "@/components/data/Progress";
 import { formatPKR } from "@/lib/utils";
 
@@ -161,7 +159,6 @@ export function AppShell({
     pendingDuesTotal,
     unreadAnnouncementsCount,
     unreadDirectMessagesCount,
-    pushToast,
     currentProfile,
   } = useAppStore();
 
@@ -170,8 +167,6 @@ export function AppShell({
   const [bellOpen, setBellOpen] = useState(false);
   const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [campusPref, setCampusPref] = useState("Johar Town, Lahore");
 
   const activeProfile = currentProfile;
 
@@ -295,19 +290,8 @@ export function AppShell({
     window.location.href = "/login";
   };
 
-  const handleSwitchWorkspace = async (r: Role) => {
-    const creds = DEMO_CREDENTIALS[r];
-    const result = await apiLogin({
-      role: r,
-      email: creds.email,
-      password: creds.password,
-    });
-    if (result.ok) {
-      window.location.href = ROLE_HOME[r];
-    } else {
-      pushToast("Could not switch workspace. Try again.", "rose");
-    }
-  };
+  const settingsHref = `/${role}/settings`;
+  const settingsActive = pathname.startsWith(settingsHref);
 
   const profileSubtitle =
     role === "student"
@@ -469,19 +453,35 @@ export function AppShell({
 
             {/* Settings & Log out */}
             <div className="space-y-1">
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(true)}
+              <Link
+                href={settingsHref}
                 title="Settings"
-                className="w-full flex items-center gap-3 rounded-pill px-3 py-2.5 text-[15px] font-semibold text-muted hover:text-ink hover:bg-canvas transition-colors"
+                className={`relative flex items-center gap-3 rounded-pill px-3 py-2.5 text-[15px] font-semibold transition-colors ${
+                  settingsActive
+                    ? "text-electric"
+                    : "text-muted hover:text-ink hover:bg-canvas"
+                }`}
               >
-                <Settings size={20} strokeWidth={1.75} className="shrink-0" />
-                <span
-                  className={collapsed ? "hidden" : "hidden xl:inline"}
-                >
-                  Settings
+                {settingsActive && (
+                  <motion.span
+                    layoutId={`active-nav-pill-${role}`}
+                    transition={{
+                      type: "spring",
+                      stiffness: 380,
+                      damping: 32,
+                    }}
+                    className="absolute inset-0 rounded-pill bg-electric-50"
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-3 min-w-0">
+                  <Settings size={20} strokeWidth={1.75} className="shrink-0" />
+                  <span
+                    className={collapsed ? "hidden" : "hidden xl:inline"}
+                  >
+                    Settings
+                  </span>
                 </span>
-              </button>
+              </Link>
               <button
                 type="button"
                 onClick={handleLogout}
@@ -728,87 +728,28 @@ export function AppShell({
               </Link>
             );
           })}
-          <button
-            type="button"
-            onClick={() => {
-              setMobileMoreOpen(false);
-              setSettingsOpen(true);
-            }}
-            className="w-full flex items-center gap-3 rounded-row bg-canvas px-4 py-3 font-semibold text-ink"
+          <Link
+            href={settingsHref}
+            onClick={() => setMobileMoreOpen(false)}
+            className={`flex items-center gap-3 rounded-row px-4 py-3 font-semibold ${
+              settingsActive
+                ? "bg-electric-50 text-electric"
+                : "bg-canvas text-ink"
+            }`}
           >
             <Settings size={18} strokeWidth={1.75} />
             Settings
-          </button>
+          </Link>
           <button
             type="button"
             onClick={handleLogout}
-            className="flex items-center gap-3 rounded-row bg-rose-bg px-4 py-3 font-semibold text-rose"
+            className="w-full flex items-center gap-3 rounded-row bg-rose-bg px-4 py-3 font-semibold text-rose"
           >
             <LogOut size={18} strokeWidth={1.75} />
             Log out
           </button>
         </div>
       </Drawer>
-
-      {/* Settings Modal */}
-      <Modal
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        title="Portal settings"
-        subtitle="Account preferences & quick role preview"
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            setSettingsOpen(false);
-            pushToast("Workspace preferences saved.", "mint");
-          }}
-          className="space-y-4"
-        >
-          <Input
-            label="Account email"
-            value={activeProfile.email}
-            readOnly
-          />
-          <Select
-            label="Primary campus"
-            value={campusPref}
-            onChange={(e) => setCampusPref(e.target.value)}
-            options={[
-              { value: "Johar Town, Lahore", label: "Johar Town, Lahore" },
-              { value: "Online Live Stream", label: "Online Live Stream" },
-            ]}
-          />
-          <div className="pt-2 border-t border-line">
-            <p className="text-[13px] font-semibold text-muted mb-2">
-              Switch demo workspace
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {(["student", "instructor", "admin"] as Role[]).map((r) => (
-                <Button
-                  key={r}
-                  variant={r === scope.role ? "electric" : "outline"}
-                  size="sm"
-                  onClick={() => {
-                    setSettingsOpen(false);
-                    void handleSwitchWorkspace(r);
-                  }}
-                >
-                  <span className="capitalize">{r}</span>
-                </Button>
-              ))}
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" onClick={() => setSettingsOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="electric">
-              Save changes
-            </Button>
-          </div>
-        </form>
-      </Modal>
     </div>
   );
 }

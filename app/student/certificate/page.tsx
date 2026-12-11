@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import { CheckCircle2, Clock } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAppStore } from "@/lib/store";
@@ -8,7 +9,6 @@ import { Widget } from "@/components/data/Widget";
 import { ProgressRing } from "@/components/data/Progress";
 import { SegmentedControl } from "@/components/ui/Tabs";
 import { CertificatePreview } from "@/components/domain/CertificateAndReceipt";
-import { CertificateScroll } from "@/components/illustrations";
 
 export default function StudentCertificatePage() {
   const {
@@ -174,7 +174,15 @@ export default function StudentCertificatePage() {
             }
           />
           <div className="flex items-center gap-4 rounded-panel bg-lilac-bg p-5">
-            <CertificateScroll className="w-20 h-20 shrink-0" />
+            <div className="relative w-24 h-20 rounded-[12px] overflow-hidden shrink-0 border border-line">
+              <Image
+                src="/images/verify-grad.jpg"
+                alt="Forgeline graduates with completed coursework"
+                fill
+                sizes="96px"
+                className="object-cover"
+              />
+            </div>
             <div>
               <h3 className="font-heading text-[17px] font-semibold text-ink">
                 Public Employer Verification

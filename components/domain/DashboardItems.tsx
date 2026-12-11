@@ -1,11 +1,11 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check, Play, X } from "lucide-react";
 import { ProgressBar } from "@/components/data/Progress";
 import { StatusPill } from "@/components/ui/Badges";
-import { ClayThumbsUp } from "@/components/illustrations";
 
 export function CourseRow({
   title,
@@ -226,9 +226,15 @@ export function AnnouncementCard({
         </Link>
       </div>
 
-      {/* Clay thumbs-up hand breaking out of the bottom edge */}
-      <div className="flex justify-end -mb-10 -mr-2 mt-4 pointer-events-none">
-        <ClayThumbsUp className="w-32 h-32" />
+      {/* Live Q&A workshop photo */}
+      <div className="relative h-28 w-full rounded-[14px] overflow-hidden border border-white/25 mt-4">
+        <Image
+          src="/images/mentor-qa.jpg"
+          alt="Live instructor Q&A and workshop session"
+          fill
+          sizes="(max-width: 1024px) 100vw, 320px"
+          className="object-cover"
+        />
       </div>
     </div>
   );

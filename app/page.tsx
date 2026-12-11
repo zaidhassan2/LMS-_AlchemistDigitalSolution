@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { CheckCircle2, X } from "lucide-react";
 import * as analyticsApi from "@/lib/api/analytics";
@@ -14,7 +15,6 @@ import { Input, Select } from "@/components/ui/FormControls";
 import { ProgressRing } from "@/components/data/Progress";
 import { BannerTheme, CourseBanner } from "@/components/domain/CourseBanners";
 import { VerifyForm } from "@/components/domain/CertificateAndReceipt";
-import { IsoLaptop } from "@/components/illustrations";
 import { formatPKR } from "@/lib/utils";
 
 const TOPIC_CHIPS = [
@@ -332,9 +332,21 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* 180px 3D Laptop fully visible overlapping bottom-left corner */}
-            <div className="absolute -bottom-6 -left-3 sm:-bottom-8 sm:-left-8 z-20 pointer-events-none">
-              <IsoLaptop className="w-[140px] h-[140px] sm:w-[180px] sm:h-[180px]" />
+            {/* Studio cohort photo badge overlapping bottom-left corner */}
+            <div className="absolute -bottom-6 -left-2 sm:-bottom-8 sm:-left-6 z-20 pointer-events-none">
+              <div className="relative w-[176px] h-[116px] sm:w-[208px] sm:h-[136px] rounded-[18px] overflow-hidden border-4 border-graphite bg-ink">
+                <Image
+                  src="/images/campus-studio.jpg"
+                  alt="Forgeline cohort students coding together"
+                  fill
+                  priority
+                  sizes="208px"
+                  className="object-cover"
+                />
+                <span className="absolute bottom-2 left-2 rounded-pill bg-volt px-2.5 py-0.5 text-[14px] font-bold text-ink">
+                  Lahore · Live
+                </span>
+              </div>
             </div>
           </div>
         </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
@@ -11,7 +12,6 @@ import * as authApi from "@/lib/api/auth";
 import { SegmentedControl } from "@/components/ui/Tabs";
 import { Input } from "@/components/ui/FormControls";
 import { Button } from "@/components/ui/Button";
-import { ClayThumbsUp, IsoLaptop } from "@/components/illustrations";
 
 const ROLE_HOME: Record<Role, string> = {
   student: "/student",
@@ -112,9 +112,16 @@ function LoginForm() {
             </h1>
           </div>
 
-          <div className="flex items-end justify-between pt-8 pointer-events-none">
-            <IsoLaptop className="w-40 h-40 sm:w-44 sm:h-44" />
-            <ClayThumbsUp className="w-28 h-28 sm:w-32 sm:h-32 -mb-4" />
+          <div className="pt-8">
+            <div className="relative w-full h-52 rounded-[20px] overflow-hidden border-2 border-white/25">
+              <Image
+                src="/images/campus-studio.jpg"
+                alt="Forgeline Academy learners collaborating on laptops"
+                fill
+                sizes="(max-width: 1024px) 100vw, 460px"
+                className="object-cover"
+              />
+            </div>
           </div>
         </div>
 

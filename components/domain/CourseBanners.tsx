@@ -1,41 +1,25 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { Play, Users } from "lucide-react";
+import { Play } from "lucide-react";
 import { Course, CourseIllustration } from "@/lib/types";
 import {
   ArrowCircle as ActionArrowCircle,
 } from "@/components/ui/Button";
-import {
-  IsoChartCube,
-  IsoCodeBlocks,
-  IsoLaptop,
-  IsoPenTool,
-  IsoShield,
-  RetroDeskScene,
-} from "@/components/illustrations";
 import { formatPKR } from "@/lib/utils";
 
-export function CourseIllustrationSlot({
-  kind,
-  className,
-}: {
-  kind: CourseIllustration;
-  className?: string;
-}) {
-  switch (kind) {
-    case "code-blocks":
-      return <IsoCodeBlocks className={className} />;
-    case "laptop":
-      return <IsoLaptop className={className} />;
-    case "pen-tool":
-      return <IsoPenTool className={className} />;
-    case "chart-cube":
-      return <IsoChartCube className={className} />;
-    case "shield":
-      return <IsoShield className={className} />;
-  }
+const COURSE_PHOTO_MAP: Record<CourseIllustration, string> = {
+  "code-blocks": "/images/courses/frontend.jpg",
+  laptop: "/images/courses/fullstack.jpg",
+  "pen-tool": "/images/courses/uiux.jpg",
+  "chart-cube": "/images/courses/data.jpg",
+  shield: "/images/courses/security.jpg",
+};
+
+export function getCoursePhoto(course: Course): string {
+  return course.thumbnail_url || COURSE_PHOTO_MAP[course.illustration];
 }
 
 export type BannerTheme = "white" | "ink" | "electric" | "lilac" | "volt";
@@ -221,12 +205,15 @@ export function CourseBanner({
           </div>
         </div>
 
-        {/* Columns 8–12: 3D Clay Object (240px desktop overflowing top/right ~24px; 140px mobile above text) */}
-        <div className="md:col-span-5 order-1 md:order-2 flex justify-center md:justify-end items-center md:-mr-6 md:-mt-6 relative z-20 pointer-events-none">
-          <div className="transition-transform duration-200 ease-out group-hover:-translate-y-2 group-hover:-rotate-3">
-            <CourseIllustrationSlot
-              kind={course.illustration}
-              className="w-[140px] h-[140px] md:w-[240px] md:h-[240px]"
+        {/* Columns 8–12: Contextual Course Photo */}
+        <div className="md:col-span-5 order-1 md:order-2 flex justify-center md:justify-end items-center">
+          <div className="relative w-full h-[190px] sm:h-[220px] md:h-[250px] rounded-[20px] overflow-hidden border-2 border-white/20 transition-transform duration-200 ease-out group-hover:-translate-y-1.5">
+            <Image
+              src={getCoursePhoto(course)}
+              alt={`${course.title} studio workspace`}
+              fill
+              sizes="(max-width: 768px) 100vw, 480px"
+              className="object-cover"
             />
           </div>
         </div>
@@ -280,10 +267,13 @@ export function MiniCourseBanner({
         </p>
       </div>
       <div className="flex items-center gap-3 shrink-0">
-        <div className="hidden sm:block transition-transform duration-200 group-hover:-translate-y-2 group-hover:-rotate-3">
-          <CourseIllustrationSlot
-            kind={course.illustration}
-            className="w-16 h-16"
+        <div className="hidden sm:block relative w-20 h-16 rounded-[12px] overflow-hidden border border-black/10 transition-transform duration-200 group-hover:-translate-y-1">
+          <Image
+            src={getCoursePhoto(course)}
+            alt={course.title}
+            fill
+            sizes="80px"
+            className="object-cover"
           />
         </div>
         <ActionArrowCircle
@@ -340,8 +330,14 @@ export function ClassHeroBanner({
           </div>
         </div>
 
-        <div className="flex justify-center md:justify-end shrink-0 pointer-events-none">
-          <RetroDeskScene className="w-52 h-40 sm:w-60 sm:h-44" />
+        <div className="relative w-full md:w-[300px] h-[175px] rounded-[18px] overflow-hidden border-2 border-white/25 shrink-0">
+          <Image
+            src="/images/batch-coding.jpg"
+            alt="Batch 04 learners coding together in workshop"
+            fill
+            sizes="(max-width: 768px) 100vw, 300px"
+            className="object-cover"
+          />
         </div>
       </div>
 
