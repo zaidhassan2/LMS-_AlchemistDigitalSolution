@@ -1,29 +1,10 @@
 "use client";
 
-import React, { createContext, useContext, useState } from "react";
-import {
-  ACADEMY_STATS,
-  ASSIGNMENTS,
-  BATCHES,
-  CERTIFICATES,
-  COURSES,
-  ENROLLMENTS,
-  INITIAL_ANNOUNCEMENTS,
-  INITIAL_ATTENDANCE,
-  INITIAL_LESSON_PROGRESS,
-  INITIAL_MESSAGES,
-  INITIAL_NOTIFICATIONS,
-  INITIAL_PAYMENTS,
-  INITIAL_SUBMISSIONS,
-  LESSONS,
-  MODULES,
-  PROFILES,
-  SCHEDULE_EVENTS,
-} from "./mock-data";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Announcement,
   Assignment,
-  AttendanceRecord,
   Batch,
   Certificate,
   Course,
@@ -35,10 +16,34 @@ import {
   NotificationItem,
   Payment,
   Profile,
+  QuizQuestion,
   Role,
   ScheduleEvent,
   Submission,
 } from "./types";
+import { Session } from "./auth/session";
+import { Scope } from "./api/scope";
+import { registerToastHandler } from "./api/client";
+import * as authApi from "./api/auth";
+import * as studentsApi from "./api/students";
+import * as batchesApi from "./api/batches";
+import * as feesApi from "./api/fees";
+import * as coursesApi from "./api/courses";
+import * as modulesApi from "./api/modules";
+import * as lessonsApi from "./api/lessons";
+import * as progressApi from "./api/progress";
+import * as assignmentsApi from "./api/assignments";
+import * as submissionsApi from "./api/submissions";
+import * as certificatesApi from "./api/certificates";
+import * as messagesApi from "./api/messages";
+import * as announcementsApi from "./api/announcements";
+import * as analyticsApi from "./api/analytics";
+import * as resourcesApi from "./api/resources";
+import * as attendanceApi from "./api/attendance";
+import { db } from "./api/mock-db";
+import { NewBatchInput, RegisterStudentInput } from "./validation/schemas";
+import { LessonFormInput } from "./validation/lessons";
+import { AnnouncementFormInput } from "./api/announcements";
 
 type ToastMessage = {
   id: string;
@@ -47,11 +52,13 @@ type ToastMessage = {
 };
 
 type AppContextValue = {
+  session: Session | null;
+  sessionReady: boolean;
+  scope: Scope;
   available3dAssets: string[];
-  activeRole: Role;
-  setActiveRole: (role: Role) => void;
   currentProfile: Profile;
   profiles: Profile[];
+  messagePeers: Profile[];
   courses: Course[];
   batches: Batch[];
   enrollments: Enrollment[];
@@ -59,13 +66,13 @@ type AppContextValue = {
   lessons: Lesson[];
   lessonProgress: LessonProgress[];
   assignments: Assignment[];
+  quizQuestions: Record<string, QuizQuestion[]>;
   submissions: Submission[];
   payments: Payment[];
-  announcements: Announcement[];
+  announcements: (Announcement & { is_read: boolean })[];
   messages: Message[];
   certificates: Certificate[];
   scheduleEvents: ScheduleEvent[];
-  attendance: AttendanceRecord[];
   notifications: NotificationItem[];
   announcementCardDismissed: boolean;
   dismissAnnouncementCard: () => void;
@@ -80,12 +87,17 @@ type AppContextValue = {
   pendingDuesTotal: number;
   unreadAnnouncementsCount: number;
   unreadDirectMessagesCount: number;
+  refresh: () => Promise<void>;
 
-  // Actions
+  // Actions (all async under the hood; UI updates after refresh)
   markLessonComplete: (lessonId: string) => void;
   submitAssignment: (
     assignmentId: string,
-    payload: { github_url?: string; file_name?: string }
+    payload: {
+      github_url?: string;
+      file_name?: string;
+      answers?: Record<string, number>;
+    }
   ) => void;
   gradeSubmission: (submissionId: string, score: number, feedback: string) => void;
   sendMessage: (
@@ -94,45 +106,63 @@ type AppContextValue = {
     options?: { batch_id?: string; recipient_id?: string }
   ) => void;
   markAnnouncementRead: (announcementId: string) => void;
-  createAnnouncement: (payload: {
-    batch_id: string;
-    title: string;
-    body: string;
-    live_link?: string;
-    tag?: string;
-  }) => void;
-  markAllNotificationsRead: (role: Role) => void;
+  createAnnouncement: (payload: AnnouncementFormInput) => void;
+  markAllNotificationsRead: () => void;
   toggleCourseStatus: (courseId: string) => void;
   assignCourseInstructor: (courseId: string, instructorId: string) => void;
-  addLessonToModule: (payload: {
-    course_id: string;
-    module_id: string;
+  createCourse: (input: {
     title: string;
-    type: Lesson["type"];
-    duration: string;
-    video_url: string;
-    overview: string;
-    resource_label?: string;
+    category: Course["category"];
+    description: string;
+    duration_label: string;
+    fee_pkr: number;
+    instalments_count: number;
+    thumbnail_url?: string;
   }) => void;
+  addLesson: (payload: LessonFormInput & { module_id: string; course_id: string }) => void;
   updateLesson: (lessonId: string, patch: Partial<Lesson>) => void;
   deleteLesson: (lessonId: string) => void;
   reorderLesson: (lessonId: string, direction: "up" | "down") => void;
-  createBatch: (payload: {
-    name: string;
-    course_id: string;
-    instructor_id: string;
-    start_date: string;
-    timing: string;
-  }) => void;
-  toggleAttendanceCell: (
+  moveLesson: (lessonId: string, targetIndex: number) => void;
+  uploadLessonVideo: (lessonId: string, file: File) => void;
+  updateCourse: (
+    courseId: string,
+    patch: {
+      title?: string;
+      description?: string;
+      duration_label?: string;
+      fee_pkr?: number;
+      instalments_count?: number;
+      thumbnail_url?: string;
+      status?: Course["status"];
+    }
+  ) => void;
+  createModule: (courseId: string, title: string) => void;
+  renameModule: (moduleId: string, title: string) => void;
+  deleteModule: (moduleId: string) => void;
+  reorderModule: (moduleId: string, direction: "up" | "down") => void;
+  attachResource: (
+    lessonId: string,
+    input: { label: string; file_type: "PDF" | "DOCX" | "ZIP" | "PPTX"; size: string }
+  ) => void;
+  removeResource: (lessonId: string, resourceId: string) => void;
+  createBatch: (payload: NewBatchInput) => void;
+  registerStudent: (payload: RegisterStudentInput) => void;
+  assignStudentToBatch: (batchId: string, studentId: string) => void;
+  removeStudentFromBatch: (batchId: string, studentId: string) => void;
+  markAttendanceCell: (
     batchId: string,
     studentId: string,
-    sessionIndex: number
+    sessionDate: string
   ) => void;
   recordPayment: (paymentId: string, amountPkr: number) => void;
+  createAssignment: (payload: Parameters<typeof assignmentsApi.createAssignment>[1]) => void;
+  updateProfile: (payload: { full_name: string; phone: string; city?: string }) => void;
 };
 
 const AppContext = createContext<AppContextValue | null>(null);
+
+const FALLBACK_SCOPE: Scope = { role: "student", userId: "prof-hamza" };
 
 export function AppProvider({
   children,
@@ -141,44 +171,40 @@ export function AppProvider({
   children: React.ReactNode;
   available3dAssets?: string[];
 }) {
-  const [activeRole, setActiveRole] = useState<Role>("student");
-  const [profiles] = useState<Profile[]>(PROFILES);
-  const [courses, setCourses] = useState<Course[]>(COURSES);
-  const [batches, setBatches] = useState<Batch[]>(BATCHES);
-  const [enrollments, setEnrollments] = useState<Enrollment[]>(ENROLLMENTS);
-  const [modules] = useState<Module[]>(MODULES);
-  const [lessons, setLessons] = useState<Lesson[]>(LESSONS);
-  const [lessonProgress, setLessonProgress] =
-    useState<LessonProgress[]>(INITIAL_LESSON_PROGRESS);
-  const [assignments] = useState<Assignment[]>(ASSIGNMENTS);
-  const [submissions, setSubmissions] =
-    useState<Submission[]>(INITIAL_SUBMISSIONS);
-  const [payments, setPayments] = useState<Payment[]>(INITIAL_PAYMENTS);
-  const [announcements, setAnnouncements] = useState<Announcement[]>(
-    INITIAL_ANNOUNCEMENTS
-  );
-  const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES);
-  const [certificates] = useState<Certificate[]>(CERTIFICATES);
-  const [scheduleEvents] = useState<ScheduleEvent[]>(SCHEDULE_EVENTS);
-  const [attendance, setAttendance] =
-    useState<AttendanceRecord[]>(INITIAL_ATTENDANCE);
+  const router = useRouter();
+  const [session, setSession] = useState<Session | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
+  const scopeRef = useRef<Scope>(FALLBACK_SCOPE);
+
+  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [messagePeers, setMessagePeers] = useState<Profile[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+  const [modules, setModules] = useState<Module[]>([]);
+  const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [lessonProgress, setLessonProgress] = useState<LessonProgress[]>([]);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [quizQuestions, setQuizQuestions] = useState<Record<string, QuizQuestion[]>>({});
+  const [submissions, setSubmissions] = useState<Submission[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [announcements, setAnnouncements] = useState<(Announcement & { is_read: boolean })[]>([]);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [certificates, setCertificates] = useState<Certificate[]>([]);
+  const [scheduleEvents, setScheduleEvents] = useState<ScheduleEvent[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>(
-    INITIAL_NOTIFICATIONS
+    () => db.notifications.map((n) => ({ ...n }))
   );
-  const [announcementCardDismissed, setAnnouncementCardDismissed] =
-    useState(false);
+  const [announcementCardDismissed, setAnnouncementCardDismissed] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const [gradedDelta, setGradedDelta] = useState(0);
-  const [paidDeltaPkr, setPaidDeltaPkr] = useState(0);
 
-  const currentProfile =
-    profiles.find((p) => p.role === activeRole) ?? profiles[0];
+  const scope: Scope = session
+    ? { role: session.role, userId: session.userId }
+    : FALLBACK_SCOPE;
+  scopeRef.current = scope;
 
-  const pushToast = (
-    title: string,
-    tone: ToastMessage["tone"] = "mint"
-  ) => {
+  const pushToast = (title: string, tone: ToastMessage["tone"] = "mint") => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     setToasts((prev) => [...prev, { id, title, tone }]);
     setTimeout(() => {
@@ -190,131 +216,183 @@ export function AppProvider({
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
-  const dismissAnnouncementCard = () => setAnnouncementCardDismissed(true);
+  useEffect(() => {
+    registerToastHandler(pushToast);
+    return () => registerToastHandler(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const toGradeCount = Math.max(
-    0,
-    ACADEMY_STATS.baseInstructorToGradeCount - gradedDelta
-  );
+  const refresh = async () => {
+    const s = scopeRef.current;
+    const [
+      p,
+      peers,
+      c,
+      b,
+      enr,
+      mods,
+      les,
+      prog,
+      asg,
+      subs,
+      pays,
+      anns,
+      msgs,
+      certs,
+      sched,
+      stats,
+    ] = await Promise.all([
+      studentsApi.listAllProfiles(s),
+      messagesApi.listMessagePeers(s),
+      coursesApi.listCourses(s),
+      batchesApi.listBatches(s),
+      analyticsApi.listEnrollments(s),
+      modulesApi.listModules(s),
+      lessonsApi.listLessons(s),
+      progressApi.listLessonProgress(s),
+      assignmentsApi.listAssignments(s),
+      submissionsApi.listSubmissions(s),
+      feesApi.listPayments(s),
+      announcementsApi.listAnnouncements(s),
+      messagesApi.listMessages(s),
+      certificatesApi.listCertificates(s),
+      analyticsApi.listScheduleEvents(s),
+      analyticsApi.getDashboardStats(s),
+    ]);
 
-  const pendingDuesTotal = Math.max(
-    0,
-    ACADEMY_STATS.basePendingDuesPkr - paidDeltaPkr
-  );
+    setProfiles(p);
+    setMessagePeers(peers);
+    setCourses(c);
+    setBatches(b);
+    setEnrollments(enr);
+    setModules(mods);
+    setLessons(les);
+    setLessonProgress(prog);
+    setAssignments(asg);
+    setSubmissions(subs);
+    setPayments(pays);
+    setAnnouncements(anns);
+    setMessages(msgs);
+    setCertificates(certs);
+    setScheduleEvents(sched);
+    setToGradeCount(stats.toGradeCount);
+    setPendingDues(stats.pendingDuesPkr);
+
+    // Quiz questions for quiz-type assignments visible to this scope
+    const quizMap: Record<string, QuizQuestion[]> = {};
+    for (const a of asg) {
+      if (a.kind === "quiz") {
+        quizMap[a.id] = await assignmentsApi.listQuizQuestions(a.id);
+      }
+    }
+    setQuizQuestions(quizMap);
+  };
+
+  const [toGradeCount, setToGradeCount] = useState(0);
+  const [pendingDues, setPendingDues] = useState(0);
+
+  // Bootstrap: read mock session cookie via /api/session, then load scoped data.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const result = await authApi.getSessionProfile();
+      if (cancelled) return;
+      if (!result) {
+        // No session — middleware should have redirected already; be safe.
+        if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login") && !window.location.pathname.startsWith("/verify") && window.location.pathname !== "/") {
+          router.replace("/login");
+        }
+        setSessionReady(true);
+        return;
+      }
+      setSession({
+        userId: result.user.userId,
+        role: result.user.role as Role,
+        name: result.user.name,
+        email: result.user.email,
+        exp: Date.now() + 1000,
+      });
+      scopeRef.current = {
+        role: result.user.role as Role,
+        userId: result.user.userId,
+      };
+      await refresh();
+      if (!cancelled) setSessionReady(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const currentProfile =
+    profiles.find((p) => p.id === session?.userId) ??
+    profiles[0] ?? {
+      id: session?.userId ?? "",
+      full_name: session?.name ?? "",
+      email: session?.email ?? "",
+      phone: "",
+      role: session?.role ?? "student",
+      avatar_initials: "?",
+      avatar_color: "#2F5BFF",
+      city: "",
+      joined_at: "",
+    };
 
   const unreadAnnouncementsCount = announcements.filter((a) => !a.is_read).length;
 
   const unreadDirectMessagesCount = messages.filter(
-    (m) => !m.batch_id && m.is_unread && m.sender_id !== currentProfile.id
+    (m) =>
+      !m.batch_id &&
+      m.is_unread &&
+      m.sender_id !== session?.userId
   ).length;
 
-  const markLessonComplete = (lessonId: string) => {
-    const alreadyDone = lessonProgress.some(
-      (lp) => lp.lesson_id === lessonId && lp.status === "completed"
-    );
-    if (alreadyDone) return;
+  // ---- Actions: call the service layer, then refresh scoped state ----
 
-    setLessonProgress((prev) => {
-      const exists = prev.some((lp) => lp.lesson_id === lessonId);
-      if (exists) {
-        return prev.map((lp) =>
-          lp.lesson_id === lessonId
-            ? { ...lp, status: "completed", completed_at: "11 Dec 2026" }
-            : lp
+  const run = (
+    fn: () => Promise<unknown>,
+    toast?: { title: string; tone?: ToastMessage["tone"] }
+  ) => {
+    fn()
+      .then(() => refresh())
+      .catch((err) => {
+        pushToast(
+          err instanceof Error && err.message
+            ? err.message
+            : "Something went wrong. Please try again.",
+          "rose"
         );
-      }
-      return [
-        ...prev,
-        {
-          id: `lp-${Date.now()}`,
-          student_id: "prof-hamza",
-          lesson_id: lessonId,
-          status: "completed",
-          completed_at: "11 Dec 2026",
-        },
-      ];
-    });
+      });
+    if (toast) pushToast(toast.title, toast.tone);
+  };
 
-    const targetLesson = lessons.find((l) => l.id === lessonId);
-    if (targetLesson) {
-      setEnrollments((prev) =>
-        prev.map((enr) => {
-          if (
-            enr.student_id === "prof-hamza" &&
-            enr.course_id === targetLesson.course_id
-          ) {
-            const nextCompleted = Math.min(
-              enr.lessons_total,
-              enr.lessons_completed + 1
-            );
-            const nextPct = Math.round(
-              (nextCompleted / enr.lessons_total) * 100
-            );
-            return {
-              ...enr,
-              lessons_completed: nextCompleted,
-              progress_pct: nextPct,
-            };
-          }
-          return enr;
-        })
-      );
-    }
-
-    pushToast("Lesson marked complete. Progress updated.", "mint");
+  const markLessonComplete = (lessonId: string) => {
+    run(
+      () => progressApi.markLessonComplete(scopeRef.current, lessonId),
+      { title: "Lesson marked complete. Progress updated.", tone: "mint" }
+    );
   };
 
   const submitAssignment = (
     assignmentId: string,
-    payload: { github_url?: string; file_name?: string }
+    payload: {
+      github_url?: string;
+      file_name?: string;
+      answers?: Record<string, number>;
+    }
   ) => {
-    setSubmissions((prev) => {
-      const existing = prev.find(
-        (s) => s.assignment_id === assignmentId && s.student_id === "prof-hamza"
-      );
-      if (existing) {
-        return prev.map((s) =>
-          s.id === existing.id
-            ? {
-                ...s,
-                status: "submitted",
-                github_url: payload.github_url,
-                file_name: payload.file_name,
-                submitted_at: "11 Dec 2026 · Just now",
-              }
-            : s
-        );
-      }
-      return [
-        ...prev,
-        {
-          id: `sub-${Date.now()}`,
-          assignment_id: assignmentId,
-          student_id: "prof-hamza",
-          status: "submitted",
-          github_url: payload.github_url,
-          file_name: payload.file_name,
-          submitted_at: "11 Dec 2026 · Just now",
-        },
-      ];
-    });
-    pushToast("Assignment submitted for instructor review.", "mint");
+    run(
+      () => submissionsApi.submitAssignment(scopeRef.current, assignmentId, payload),
+      { title: "Assignment submitted for instructor review.", tone: "mint" }
+    );
   };
 
-  const gradeSubmission = (
-    submissionId: string,
-    score: number,
-    feedback: string
-  ) => {
-    setSubmissions((prev) =>
-      prev.map((s) =>
-        s.id === submissionId
-          ? { ...s, status: "graded", score, feedback }
-          : s
-      )
+  const gradeSubmission = (submissionId: string, score: number, feedback: string) => {
+    run(
+      () => submissionsApi.gradeSubmission(scopeRef.current, submissionId, score, feedback),
+      { title: `Graded submission (${score} marks). Queue updated.`, tone: "mint" }
     );
-    setGradedDelta((d) => d + 1);
-    pushToast(`Graded submission (${score}/10). Queue updated.`, "mint");
   };
 
   const sendMessage = (
@@ -322,223 +400,196 @@ export function AppProvider({
     body: string,
     options?: { batch_id?: string; recipient_id?: string }
   ) => {
-    const newMsg: Message = {
-      id: `msg-${Date.now()}`,
-      thread_id: threadId,
-      sender_id: currentProfile.id,
-      batch_id: options?.batch_id,
-      recipient_id: options?.recipient_id,
-      body,
-      sent_at: "Just now",
-      is_unread: false,
-    };
-    setMessages((prev) => [...prev, newMsg]);
+    run(() => messagesApi.sendMessage(scopeRef.current, threadId, body, options));
   };
 
   const markAnnouncementRead = (announcementId: string) => {
-    setAnnouncements((prev) =>
-      prev.map((a) => (a.id === announcementId ? { ...a, is_read: true } : a))
+    run(() => announcementsApi.markAnnouncementRead(scopeRef.current, announcementId));
+  };
+
+  const createAnnouncement = (payload: AnnouncementFormInput) => {
+    run(
+      () => announcementsApi.createAnnouncement(scopeRef.current, payload),
+      { title: "Announcement posted to batch feed.", tone: "electric" }
     );
   };
 
-  const createAnnouncement = (payload: {
-    batch_id: string;
-    title: string;
-    body: string;
-    live_link?: string;
-    tag?: string;
-  }) => {
-    const targetBatch = batches.find((b) => b.id === payload.batch_id);
-    const newAnn: Announcement = {
-      id: `ann-${Date.now()}`,
-      batch_id: payload.batch_id,
-      author_id: currentProfile.id,
-      title: payload.title,
-      body: payload.body,
-      tag: payload.tag || (payload.live_link ? "LIVE CLASS" : "UPDATE"),
-      live_link: payload.live_link || undefined,
-      created_at: "11 Dec 2026 · Just now",
-      read_count: 1,
-      total_recipients: targetBatch?.student_count ?? 24,
-      is_read: false,
-    };
-    setAnnouncements((prev) => [newAnn, ...prev]);
-    pushToast("Announcement posted to batch feed.", "electric");
-  };
-
-  const markAllNotificationsRead = (role: Role) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.role === role ? { ...n, unread: false } : n))
-    );
+  const markAllNotificationsRead = () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
     pushToast("All notifications marked as read.", "electric");
   };
 
   const toggleCourseStatus = (courseId: string) => {
-    setCourses((prev) =>
-      prev.map((c) =>
-        c.id === courseId
-          ? { ...c, status: c.status === "Published" ? "Draft" : "Published" }
-          : c
-      )
+    run(
+      () => coursesApi.toggleCourseStatus(scopeRef.current, courseId),
+      { title: "Course visibility updated.", tone: "electric" }
     );
-    pushToast("Course visibility updated.", "electric");
   };
 
   const assignCourseInstructor = (courseId: string, instructorId: string) => {
-    setCourses((prev) =>
-      prev.map((c) =>
-        c.id === courseId ? { ...c, instructor_id: instructorId } : c
-      )
+    run(
+      () => coursesApi.assignCourseInstructor(scopeRef.current, courseId, instructorId),
+      { title: "Instructor assignment updated.", tone: "mint" }
     );
-    pushToast("Instructor assignment updated.", "mint");
   };
 
-  const addLessonToModule = (payload: {
-    course_id: string;
-    module_id: string;
-    title: string;
-    type: Lesson["type"];
-    duration: string;
-    video_url: string;
-    overview: string;
-    resource_label?: string;
-  }) => {
-    const courseLessons = lessons.filter(
-      (l) => l.course_id === payload.course_id
+  const createCourse = (input: Parameters<typeof coursesApi.createCourse>[1]) => {
+    run(
+      () => coursesApi.createCourse(scopeRef.current, input),
+      { title: "Course created as draft.", tone: "mint" }
     );
-    const nextNum =
-      courseLessons.reduce((max, l) => Math.max(max, l.lesson_number), 0) + 1;
-    const newLesson: Lesson = {
-      id: `lesson-${Date.now()}`,
-      module_id: payload.module_id,
-      course_id: payload.course_id,
-      lesson_number: nextNum,
-      title: payload.title,
-      type: payload.type,
-      duration: payload.duration || "30 min",
-      order_index: courseLessons.length + 1,
-      video_url:
-        payload.video_url || `https://forgeline.edu.pk/streams/${nextNum}`,
-      overview: payload.overview || "Lesson materials and practical exercises.",
-      due_label: "Upcoming",
-      resources: payload.resource_label
-        ? [
-            {
-              id: `res-${Date.now()}`,
-              label: payload.resource_label,
-              file_type: "PDF",
-              size: "1.2 MB",
-            },
-          ]
-        : [],
-    };
-    setLessons((prev) => [...prev, newLesson]);
-    pushToast(`Added "${payload.title}" to module.`, "mint");
+  };
+
+  const addLesson = (payload: LessonFormInput & { module_id: string; course_id: string }) => {
+    run(
+      () => lessonsApi.createLesson(scopeRef.current, payload),
+      { title: `Added "${payload.title}" to module.`, tone: "mint" }
+    );
   };
 
   const updateLesson = (lessonId: string, patch: Partial<Lesson>) => {
-    setLessons((prev) =>
-      prev.map((l) => (l.id === lessonId ? { ...l, ...patch } : l))
+    run(
+      () => lessonsApi.updateLesson(scopeRef.current, lessonId, patch),
+      { title: "Lesson details saved.", tone: "mint" }
     );
-    pushToast("Lesson details saved.", "mint");
   };
 
   const deleteLesson = (lessonId: string) => {
-    setLessons((prev) => prev.filter((l) => l.id !== lessonId));
-    pushToast("Lesson removed from module.", "rose");
+    run(
+      () => lessonsApi.deleteLesson(scopeRef.current, lessonId),
+      { title: "Lesson removed from module.", tone: "rose" }
+    );
   };
 
   const reorderLesson = (lessonId: string, direction: "up" | "down") => {
-    setLessons((prev) => {
-      const target = prev.find((l) => l.id === lessonId);
-      if (!target) return prev;
-      const moduleLessons = prev
-        .filter((l) => l.module_id === target.module_id)
-        .sort((a, b) => a.order_index - b.order_index);
-      const idx = moduleLessons.findIndex((l) => l.id === lessonId);
-      const swapIdx = direction === "up" ? idx - 1 : idx + 1;
-      if (swapIdx < 0 || swapIdx >= moduleLessons.length) return prev;
-
-      const currentOrder = moduleLessons[idx].order_index;
-      const swapOrder = moduleLessons[swapIdx].order_index;
-      const swapId = moduleLessons[swapIdx].id;
-
-      return prev.map((l) => {
-        if (l.id === lessonId) return { ...l, order_index: swapOrder };
-        if (l.id === swapId) return { ...l, order_index: currentOrder };
-        return l;
-      });
-    });
+    run(() => lessonsApi.reorderLesson(scopeRef.current, lessonId, direction));
   };
 
-  const createBatch = (payload: {
-    name: string;
-    course_id: string;
-    instructor_id: string;
-    start_date: string;
-    timing: string;
-  }) => {
-    const newBatch: Batch = {
-      id: `batch-${Date.now()}`,
-      name: payload.name,
-      course_id: payload.course_id,
-      instructor_id: payload.instructor_id,
-      start_date: payload.start_date,
-      timing: payload.timing,
-      student_count: 14,
-      attendance_pct: 100,
-      completion_pct: 0,
-      is_active: true,
-    };
-    setBatches((prev) => [newBatch, ...prev]);
-    pushToast(`Created batch "${payload.name}".`, "mint");
+  const moveLesson = (lessonId: string, targetIndex: number) => {
+    run(() => lessonsApi.moveLesson(scopeRef.current, lessonId, targetIndex));
   };
 
-  const toggleAttendanceCell = (
-    batchId: string,
-    studentId: string,
-    sessionIndex: number
-  ) => {
-    setAttendance((prev) =>
-      prev.map((rec) => {
-        if (rec.batch_id === batchId && rec.student_id === studentId) {
-          const updated = [...rec.sessions];
-          updated[sessionIndex] = !updated[sessionIndex];
-          return { ...rec, sessions: updated };
-        }
-        return rec;
-      })
+  const uploadLessonVideo = (lessonId: string, file: File) => {
+    run(
+      () => lessonsApi.uploadLessonVideo(scopeRef.current, lessonId, file),
+      { title: "Video uploaded to lesson.", tone: "mint" }
     );
+  };
+
+  const updateCourse = (
+    courseId: string,
+    patch: Parameters<typeof coursesApi.updateCourse>[2]
+  ) => {
+    run(
+      () => coursesApi.updateCourse(scopeRef.current, courseId, patch),
+      { title: "Course details saved.", tone: "mint" }
+    );
+  };
+
+  const createModule = (courseId: string, title: string) => {
+    run(
+      () => modulesApi.createModule(scopeRef.current, courseId, title),
+      { title: "Module added.", tone: "mint" }
+    );
+  };
+
+  const renameModule = (moduleId: string, title: string) => {
+    run(
+      () => modulesApi.renameModule(scopeRef.current, moduleId, title),
+      { title: "Module renamed.", tone: "mint" }
+    );
+  };
+
+  const deleteModule = (moduleId: string) => {
+    run(
+      () => modulesApi.deleteModule(scopeRef.current, moduleId),
+      { title: "Module deleted.", tone: "rose" }
+    );
+  };
+
+  const reorderModule = (moduleId: string, direction: "up" | "down") => {
+    run(() => modulesApi.reorderModule(scopeRef.current, moduleId, direction));
+  };
+
+  const attachResource = (
+    lessonId: string,
+    input: { label: string; file_type: "PDF" | "DOCX" | "ZIP" | "PPTX"; size: string }
+  ) => {
+    run(
+      () => resourcesApi.attachResource(scopeRef.current, lessonId, input),
+      { title: "Resource attached to lesson.", tone: "mint" }
+    );
+  };
+
+  const removeResource = (lessonId: string, resourceId: string) => {
+    run(() => resourcesApi.removeResource(scopeRef.current, lessonId, resourceId));
+  };
+
+  const createBatch = (payload: NewBatchInput) => {
+    run(
+      () => batchesApi.createBatch(scopeRef.current, payload),
+      { title: `Created batch "${payload.name}".`, tone: "mint" }
+    );
+  };
+
+  const registerStudent = (payload: RegisterStudentInput) => {
+    run(
+      () => studentsApi.registerStudent(scopeRef.current, payload),
+      { title: "Student registered and enrolled.", tone: "mint" }
+    );
+  };
+
+  const assignStudentToBatch = (batchId: string, studentId: string) => {
+    run(
+      () => batchesApi.assignStudentToBatch(scopeRef.current, batchId, studentId),
+      { title: "Student added to batch.", tone: "mint" }
+    );
+  };
+
+  const removeStudentFromBatch = (batchId: string, studentId: string) => {
+    run(
+      () => batchesApi.removeStudentFromBatch(scopeRef.current, batchId, studentId),
+      { title: "Student removed from batch.", tone: "rose" }
+    );
+  };
+
+  const markAttendanceCell = (batchId: string, studentId: string, sessionDate: string) => {
+    run(() => attendanceApi.markAttendance(scopeRef.current, batchId, studentId, sessionDate));
   };
 
   const recordPayment = (paymentId: string, amountPkr: number) => {
-    setPayments((prev) =>
-      prev.map((p) => {
-        if (p.id !== paymentId) return p;
-        const applied = Math.min(p.due_pkr, amountPkr);
-        const newPaid = p.paid_pkr + applied;
-        const newDue = Math.max(0, p.due_pkr - applied);
-        return {
-          ...p,
-          paid_pkr: newPaid,
-          due_pkr: newDue,
-          paid_at: "11 Dec 2026",
-          status: newDue === 0 ? "Paid" : "Installment plan",
-        };
-      })
+    run(
+      () => feesApi.recordPayment(scopeRef.current, paymentId, amountPkr),
+      { title: `Recorded payment of PKR ${amountPkr.toLocaleString("en-PK")}.`, tone: "mint" }
     );
-    setPaidDeltaPkr((prev) => prev + amountPkr);
-    pushToast(`Recorded payment of PKR ${amountPkr.toLocaleString("en-PK")}.`, "mint");
   };
 
+  const createAssignment = (payload: Parameters<typeof assignmentsApi.createAssignment>[1]) => {
+    run(
+      () => assignmentsApi.createAssignment(scopeRef.current, payload),
+      { title: "Assignment published to batch.", tone: "electric" }
+    );
+  };
+
+  const updateProfile = (payload: { full_name: string; phone: string; city?: string }) => {
+    run(
+      () => studentsApi.updateProfile(scopeRef.current, payload),
+      { title: "Profile updated.", tone: "mint" }
+    );
+  };
+
+  // Local imports aliased to avoid name clashes above
+  // (kept at bottom for readability of the action list)
   return (
     <AppContext.Provider
       value={{
+        session,
+        sessionReady,
+        scope,
         available3dAssets,
-        activeRole,
-        setActiveRole,
         currentProfile,
         profiles,
+        messagePeers,
         courses,
         batches,
         enrollments,
@@ -546,25 +597,26 @@ export function AppProvider({
         lessons,
         lessonProgress,
         assignments,
+        quizQuestions,
         submissions,
         payments,
         announcements,
         messages,
         certificates,
         scheduleEvents,
-        attendance,
         notifications,
         announcementCardDismissed,
-        dismissAnnouncementCard,
+        dismissAnnouncementCard: () => setAnnouncementCardDismissed(true),
         searchQuery,
         setSearchQuery,
         toasts,
         pushToast,
         dismissToast,
         toGradeCount,
-        pendingDuesTotal,
+        pendingDuesTotal: pendingDues,
         unreadAnnouncementsCount,
         unreadDirectMessagesCount,
+        refresh,
         markLessonComplete,
         submitAssignment,
         gradeSubmission,
@@ -574,13 +626,28 @@ export function AppProvider({
         markAllNotificationsRead,
         toggleCourseStatus,
         assignCourseInstructor,
-        addLessonToModule,
+        createCourse,
+        addLesson,
         updateLesson,
         deleteLesson,
         reorderLesson,
+        moveLesson,
+        uploadLessonVideo,
+        updateCourse,
+        createModule,
+        renameModule,
+        deleteModule,
+        reorderModule,
+        attachResource,
+        removeResource,
         createBatch,
-        toggleAttendanceCell,
+        registerStudent,
+        assignStudentToBatch,
+        removeStudentFromBatch,
+        markAttendanceCell,
         recordPayment,
+        createAssignment,
+        updateProfile,
       }}
     >
       {children}

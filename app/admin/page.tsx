@@ -37,6 +37,21 @@ export default function AdminDashboardPage() {
 
   const bestCompletion = Math.max(...batches.map((b) => b.completion_pct));
 
+  const feeSlices = (() => {
+    const counts = { Paid: 0, Installment: 0, Pending: 0 };
+    payments.forEach((p) => {
+      if (p.status === "Paid") counts.Paid += 1;
+      else if (p.status === "Installment plan") counts.Installment += 1;
+      else counts.Pending += 1;
+    });
+    const total = Math.max(1, counts.Paid + counts.Installment + counts.Pending);
+    return [
+      { name: "Paid", value: Math.round((counts.Paid / total) * 100), color: "#1F9D55" },
+      { name: "Installment", value: Math.round((counts.Installment / total) * 100), color: "#C99A00" },
+      { name: "Pending", value: Math.round((counts.Pending / total) * 100), color: "#E0435E" },
+    ];
+  })();
+
   return (
     <AppShell
       role="admin"
@@ -106,13 +121,9 @@ export default function AdminDashboardPage() {
         <div className="lg:col-span-5">
           <Donut
             title="Fee status"
-            centerValue="79%"
-            centerLabel="Collected"
-            slices={[
-              { name: "Paid", value: 52, color: "#1F9D55" },
-              { name: "Installment", value: 31, color: "#C99A00" },
-              { name: "Pending", value: 17, color: "#E0435E" },
-            ]}
+            centerValue={`${feeSlices[0].value}%`}
+            centerLabel="Paid"
+            slices={feeSlices}
           />
         </div>
       </div>

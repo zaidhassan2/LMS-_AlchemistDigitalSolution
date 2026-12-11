@@ -40,6 +40,8 @@ export type Course = {
   illustration: CourseIllustration;
   topics: string[];
   schedule_summary: string;
+  thumbnail_url?: string;
+  created_by?: string;
 };
 
 export type Batch = {
@@ -49,6 +51,7 @@ export type Batch = {
   instructor_id: string;
   start_date: string;
   timing: string;
+  capacity: number;
   student_count: number;
   attendance_pct: number;
   completion_pct: number;
@@ -80,9 +83,11 @@ export type LessonType = "Video" | "Notes" | "Code";
 export type LessonResource = {
   id: string;
   label: string;
-  file_type: "PDF" | "DOCX" | "ZIP";
+  file_type: "PDF" | "DOCX" | "ZIP" | "PPTX";
   size: string;
 };
+
+export type LessonVideoSource = "file" | "url" | "none";
 
 export type Lesson = {
   id: string;
@@ -93,9 +98,11 @@ export type Lesson = {
   type: LessonType;
   duration: string;
   order_index: number;
+  video_source: LessonVideoSource;
   video_url: string;
   overview: string;
   due_label?: string;
+  status: "Draft" | "Published";
   resources: LessonResource[];
 };
 
@@ -107,16 +114,34 @@ export type LessonProgress = {
   completed_at?: string;
 };
 
+export type AssignmentKind = "assignment" | "quiz";
+
 export type Assignment = {
   id: string;
   course_id: string;
   batch_id: string;
+  module_id?: string;
+  kind: AssignmentKind;
   title: string;
   module_name: string;
   due_date: string;
   max_score: number;
+  pass_mark: number;
+  required_for_certificate: boolean;
+  submission_type: "file" | "github" | "both";
+  time_limit_minutes?: number;
   instructions: string;
 };
+
+export type QuizQuestion = {
+  id: string;
+  question: string;
+  options: string[];
+  correct_index: number;
+  marks: number;
+};
+
+export type QuizQuestionMap = Record<string, QuizQuestion[]>; // keyed by assignment id
 
 export type SubmissionStatus = "not_submitted" | "submitted" | "graded";
 
@@ -130,6 +155,7 @@ export type Submission = {
   submitted_at?: string;
   score?: number;
   feedback?: string;
+  answers?: Record<string, number>; // quiz: questionId -> chosen option index
 };
 
 export type PaymentStatus = "Paid" | "Installment plan" | "Pending dues";
@@ -200,10 +226,17 @@ export type ScheduleEvent = {
   room_label: string;
 };
 
+export type AttendanceStatus = "present" | "absent" | "late" | "unmarked";
+
+export type AttendanceSession = {
+  date: string;
+  status: AttendanceStatus;
+};
+
 export type AttendanceRecord = {
   batch_id: string;
   student_id: string;
-  sessions: boolean[]; // 6 recent sessions
+  sessions: AttendanceSession[];
 };
 
 export type NotificationItem = {

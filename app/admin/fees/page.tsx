@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/FormControls";
 import { Modal } from "@/components/ui/Overlays";
 import { AdminRecentMessagesWidget } from "@/components/domain/AdminRightWidget";
+import { recordPaymentSchema } from "@/lib/validation/schemas";
+import { Can } from "@/components/ui/Can";
 
 export default function AdminFeesPage() {
   const {
@@ -29,6 +31,7 @@ export default function AdminFeesPage() {
   );
   const [amount, setAmount] = useState("15000");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const visiblePayments = payments.filter((p) => {
     if (!searchQuery) return true;
@@ -49,14 +52,22 @@ export default function AdminFeesPage() {
 
   const handleRecord = (e: React.FormEvent) => {
     e.preventDefault();
-    const val = Number(amount);
-    if (Number.isNaN(val) || val <= 0) {
-      setError("Enter a valid PKR amount greater than 0.");
+    if (submitting) return;
+    const parsed = recordPaymentSchema.safeParse({
+      payment_id: selectedPaymentId,
+      amount_pkr: amount,
+    });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? "Enter a valid amount.");
       return;
     }
     setError("");
-    recordPayment(selectedPaymentId, val);
-    setModalOpen(false);
+    setSubmitting(true);
+    recordPayment(parsed.data.payment_id, parsed.data.amount_pkr);
+    setTimeout(() => {
+      setSubmitting(false);
+      setModalOpen(false);
+    }, 500);
   };
 
   const columns: Column<Payment>[] = [
@@ -117,13 +128,15 @@ export default function AdminFeesPage() {
             {p.status}
           </StatusPill>
           {p.due_pkr > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => openModalFor(p.id)}
-            >
-              Pay
-            </Button>
+            <Can permission="fee:record">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => openModalFor(p.id)}
+              >
+                Pay
+              </Button>
+            </Can>
           )}
         </div>
       ),
@@ -140,10 +153,12 @@ export default function AdminFeesPage() {
         title="Instalment ledger"
         countText={`${visiblePayments.length} accounts`}
         rightSlot={
-          <Button variant="volt" size="sm" onClick={() => openModalFor()}>
-            <Plus size={16} strokeWidth={2} />
-            Record payment
-          </Button>
+          <Can permission="fee:record">
+            <Button variant="volt" size="sm" onClick={() => openModalFor()}>
+              <Plus size={16} strokeWidth={2} />
+              Record payment
+            </Button>
+          </Can>
         }
       >
         <DataTable
@@ -155,11 +170,11 @@ export default function AdminFeesPage() {
         {/* Totals Row */}
         <div className="mt-4 pt-4 border-t border-line flex flex-wrap items-center justify-between gap-4 rounded-row bg-canvas px-4 py-3.5">
           <div className="text-[14px] text-muted">
-            Sample ledger collected:{" "}
+            Ledger collected:{" "}
             <strong className="text-mint">{formatPKR(totalPaidShown)}</strong>
           </div>
           <div className="text-[15px] font-semibold text-ink">
-            Academy pending dues total:{" "}
+            Pending dues total:{" "}
             <span className="font-display text-electric">
               {formatPKR(pendingDuesTotal)}
             </span>
@@ -198,8 +213,12 @@ export default function AdminFeesPage() {
             <Button variant="outline" onClick={() => setModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="electric">
-              Confirm payment
+            <Button
+              type="submit"
+              variant="electric"
+              disabled={submitting}
+            >
+              {submitting ? "Recording…" : "Confirm payment"}
             </Button>
           </div>
         </form>

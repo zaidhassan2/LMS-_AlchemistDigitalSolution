@@ -1,40 +1,36 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { Role } from "@/lib/types";
-import { useAppStore } from "@/lib/store";
+import { DEMO_CREDENTIALS } from "@/lib/auth/demo";
+import { loginSchema } from "@/lib/validation/schemas";
+import * as authApi from "@/lib/api/auth";
 import { SegmentedControl } from "@/components/ui/Tabs";
 import { Input } from "@/components/ui/FormControls";
 import { Button } from "@/components/ui/Button";
 import { ClayThumbsUp, IsoLaptop } from "@/components/illustrations";
 
-const DEMO_CREDENTIALS: Record<Role, { email: string; password: string }> = {
-  student: {
-    email: "hamza.rauf@forgeline.edu.pk",
-    password: "batch04-student",
-  },
-  instructor: {
-    email: "ayesha.tariq@forgeline.edu.pk",
-    password: "mentor-forgeline",
-  },
-  admin: {
-    email: "bilal.ahmed@forgeline.edu.pk",
-    password: "admin-lahore",
-  },
+const ROLE_HOME: Record<Role, string> = {
+  student: "/student",
+  instructor: "/instructor",
+  admin: "/admin",
 };
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
-  const { setActiveRole } = useAppStore();
+  const searchParams = useSearchParams();
 
   const [role, setRole] = useState<Role>("student");
   const [email, setEmail] = useState(DEMO_CREDENTIALS.student.email);
   const [password, setPassword] = useState(DEMO_CREDENTIALS.student.password);
+  const [showPassword, setShowPassword] = useState(false);
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
+  const [formError, setFormError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const handleRoleSwitch = (nextRole: Role) => {
     setRole(nextRole);
@@ -42,27 +38,47 @@ export default function LoginPage() {
     setPassword(DEMO_CREDENTIALS[nextRole].password);
     setEmailError("");
     setPasswordError("");
+    setFormError("");
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    let valid = true;
-    if (!email.trim() || !email.includes("@")) {
-      setEmailError("Enter a valid Forgeline email address.");
-      valid = false;
-    } else {
-      setEmailError("");
-    }
-    if (!password.trim() || password.trim().length < 6) {
-      setPasswordError("Password must be at least 6 characters.");
-      valid = false;
-    } else {
-      setPasswordError("");
-    }
-    if (!valid) return;
+    if (submitting) return;
+    setFormError("");
 
-    setActiveRole(role);
-    router.push(`/${role}`);
+    const parsed = loginSchema.safeParse({ email, password });
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        if (issue.path[0] === "email") setEmailError(issue.message);
+        if (issue.path[0] === "password") setPasswordError(issue.message);
+      }
+      return;
+    }
+    setEmailError("");
+    setPasswordError("");
+
+    setSubmitting(true);
+    const result = await authApi.login({
+      role,
+      email: parsed.data.email,
+      password: parsed.data.password,
+    });
+    setSubmitting(false);
+
+    if (!result.ok) {
+      // Generic message — never reveal which field failed.
+      setFormError(result.error || "Email or password is incorrect.");
+      return;
+    }
+
+    const next = searchParams.get("next");
+    const target =
+      next && next.startsWith("/") && !next.startsWith("//")
+        ? next
+        : ROLE_HOME[role];
+    // Full reload so the app provider re-bootstraps with the new session.
+    window.location.href = target;
+    void router;
   };
 
   return (
@@ -128,21 +144,57 @@ export default function LoginPage() {
               <Input
                 label="Email address"
                 type="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 error={emailError}
               />
-              <Input
-                label="Password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                error={passwordError}
-              />
+              <div className="relative">
+                <Input
+                  label="Password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  error={passwordError}
+                  className="pr-12"
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((s) => !s)}
+                  className="absolute right-2 top-[34px] w-9 h-9 rounded-pill text-muted hover:text-ink inline-flex items-center justify-center"
+                >
+                  {showPassword ? (
+                    <EyeOff size={17} strokeWidth={1.75} />
+                  ) : (
+                    <Eye size={17} strokeWidth={1.75} />
+                  )}
+                </button>
+              </div>
 
-              <Button type="submit" variant="volt" fullWidth size="lg">
-                Sign in as{" "}
-                <span className="capitalize">{role}</span>
+              {formError && (
+                <p
+                  role="alert"
+                  className="text-[14px] font-medium text-rose"
+                >
+                  {formError}
+                </p>
+              )}
+
+              <Button
+                type="submit"
+                variant="volt"
+                fullWidth
+                size="lg"
+                disabled={submitting}
+              >
+                {submitting ? "Signing in…" : (
+                  <>
+                    Sign in as <span className="capitalize">{role}</span>
+                  </>
+                )}
               </Button>
             </form>
           </div>
@@ -159,5 +211,13 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
   );
 }

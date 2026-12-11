@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -29,6 +29,9 @@ import {
   X,
 } from "lucide-react";
 import { useAppStore } from "@/lib/store";
+import { can, NAV_BY_ROLE, ROLE_HOME } from "@/lib/auth/permissions";
+import { logout as apiLogout, login as apiLogin } from "@/lib/api/auth";
+import { DEMO_CREDENTIALS } from "@/lib/auth/demo";
 import { formatPKR } from "@/lib/mock-data";
 import { Role } from "@/lib/types";
 import { ArrowCircle, Button, IconButton } from "@/components/ui/Button";
@@ -112,6 +115,22 @@ function PromoCard({
   );
 }
 
+const NAV_ICONS: Record<string, LucideIcon> = {
+  Dashboard: LayoutDashboard,
+  Students: Users,
+  Batches: Layers,
+  Fees: CreditCard,
+  Courses: GraduationCap,
+  Announcements: Megaphone,
+  Messages: MessageSquare,
+  Assignments: CheckSquare,
+  Grading: FileCheck2,
+  "My Classes": BookOpen,
+  Schedule: Calendar,
+  Certificate: Award,
+  Profile: Settings,
+};
+
 export function AppShell({
   role,
   title,
@@ -128,8 +147,9 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const {
-    setActiveRole,
-    profiles,
+    session,
+    sessionReady,
+    scope,
     enrollments,
     courses,
     batches,
@@ -142,11 +162,8 @@ export function AppShell({
     unreadAnnouncementsCount,
     unreadDirectMessagesCount,
     pushToast,
+    currentProfile,
   } = useAppStore();
-
-  useEffect(() => {
-    setActiveRole(role);
-  }, [role, setActiveRole]);
 
   const [collapsed, setCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -156,85 +173,50 @@ export function AppShell({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [campusPref, setCampusPref] = useState("Johar Town, Lahore");
 
-  const activeProfile =
-    profiles.find((p) => p.role === role) ?? profiles[0];
+  const activeProfile = currentProfile;
 
-  const roleNotifications = notifications.filter((n) => n.role === role);
+  const roleNotifications = notifications.filter(
+    (n) => n.role === (session?.role ?? role)
+  );
   const unreadBellCount = roleNotifications.filter((n) => n.unread).length;
 
-  const navItems: NavItem[] =
-    role === "student"
-      ? [
-          { href: "/student", label: "Dashboard", icon: LayoutDashboard },
-          {
-            href: "/student/classes",
-            label: "My Classes",
-            icon: BookOpen,
-            badge: "New",
-            badgeTone: "electric",
-          },
-          { href: "/student/schedule", label: "Schedule", icon: Calendar },
-          {
-            href: "/student/assignments",
-            label: "Assignments",
-            icon: CheckSquare,
-          },
-          {
-            href: "/student/messages",
-            label: "Messages",
-            icon: MessageSquare,
-            badge:
-              unreadDirectMessagesCount + unreadAnnouncementsCount > 0
-                ? unreadDirectMessagesCount + unreadAnnouncementsCount
-                : undefined,
-            badgeTone: "volt",
-          },
-          { href: "/student/certificate", label: "Certificate", icon: Award },
-        ]
-      : role === "instructor"
-      ? [
-          { href: "/instructor", label: "Dashboard", icon: LayoutDashboard },
-          { href: "/instructor/courses", label: "Courses", icon: BookOpen },
-          {
-            href: "/instructor/grading",
-            label: "Grading",
-            icon: FileCheck2,
-            badge: toGradeCount > 0 ? toGradeCount : undefined,
-            badgeTone: "volt",
-          },
-          {
-            href: "/instructor/announcements",
-            label: "Announcements",
-            icon: Megaphone,
-          },
-          {
-            href: "/instructor/messages",
-            label: "Messages",
-            icon: MessageSquare,
-            badge: unreadDirectMessagesCount > 0 ? unreadDirectMessagesCount : undefined,
-            badgeTone: "volt",
-          },
-        ]
-      : [
-          { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
-          { href: "/admin/students", label: "Students", icon: Users },
-          { href: "/admin/batches", label: "Batches", icon: Layers },
-          {
-            href: "/admin/fees",
-            label: "Fees",
-            icon: CreditCard,
-            badge: pendingDuesTotal > 0 ? "Dues" : undefined,
-            badgeTone: "volt",
-          },
-          { href: "/admin/courses", label: "Courses", icon: GraduationCap },
-          {
-            href: "/admin/messages",
-            label: "Messages",
-            icon: MessageSquare,
-            badge: unreadDirectMessagesCount > 0 ? unreadDirectMessagesCount : undefined,
-            badgeTone: "volt",
-          },
-        ];
+  // Sidebar navigation is generated from the permission map: a role never sees
+  // links it cannot open.
+  const navItems: NavItem[] = NAV_BY_ROLE[role]
+    .filter((item) => can(scope.role, item.permission))
+    .map((item) => {
+      const icon = NAV_ICONS[item.label] ?? LayoutDashboard;
+      const badge =
+        item.href === "/instructor/grading" || item.href === "/admin"
+          ? toGradeCount > 0
+            ? toGradeCount
+            : undefined
+          : item.href === "/admin/fees"
+          ? pendingDuesTotal > 0
+            ? "Dues"
+            : undefined
+          : item.href === "/student/messages" || item.href === "/instructor/messages" || item.href === "/admin/messages"
+          ? unreadDirectMessagesCount +
+            (role === "student" ? unreadAnnouncementsCount : 0) >
+            0
+            ? unreadDirectMessagesCount +
+              (role === "student" ? unreadAnnouncementsCount : 0)
+            : undefined
+          : item.href === "/student/classes"
+          ? "New"
+          : undefined;
+      const badgeTone =
+        item.href === "/admin/fees" || item.href === "/instructor/grading"
+          ? ("volt" as const)
+          : ("volt" as const);
+      return {
+        href: item.href,
+        label: item.label,
+        icon,
+        badge,
+        badgeTone,
+      };
+    });
 
   const isNavActive = (href: string) => {
     if (href === "/student" || href === "/instructor" || href === "/admin") {
@@ -244,32 +226,23 @@ export function AppShell({
   };
 
   // Profile panel 3 progress rings per role
-  const studentUiux = enrollments.find((e) => e.id === "enr-hamza-uiux");
-  const studentWeb = enrollments.find((e) => e.id === "enr-hamza-web");
-  const studentData = enrollments.find((e) => e.id === "enr-hamza-data");
+  const studentRings = enrollments.slice(0, 3).map((e) => {
+    const course = courses.find((c) => c.id === e.course_id);
+    return {
+      value: e.progress_pct,
+      label: course?.title ?? "Course",
+      sublabel: e.level,
+      large: false,
+    };
+  });
+  while (studentRings.length < 3) {
+    studentRings.push({ value: 0, label: "—", sublabel: "", large: false });
+  }
+  studentRings[1] = { ...studentRings[1], large: true };
 
   const ringSet =
     role === "student"
-      ? [
-          {
-            value: studentUiux?.progress_pct ?? 68,
-            label: "UI/UX Design",
-            sublabel: "Beginner",
-            large: false,
-          },
-          {
-            value: studentWeb?.progress_pct ?? 80,
-            label: "Web Dev",
-            sublabel: "Intermediate",
-            large: true,
-          },
-          {
-            value: studentData?.progress_pct ?? 54,
-            label: "Data Analytics",
-            sublabel: "Beginner",
-            large: false,
-          },
-        ]
+      ? studentRings
       : role === "instructor"
       ? [
           {
@@ -311,6 +284,25 @@ export function AppShell({
             large: false,
           },
         ];
+
+  const handleLogout = async () => {
+    await apiLogout();
+    window.location.href = "/login";
+  };
+
+  const handleSwitchWorkspace = async (r: Role) => {
+    const creds = DEMO_CREDENTIALS[r];
+    const result = await apiLogin({
+      role: r,
+      email: creds.email,
+      password: creds.password,
+    });
+    if (result.ok) {
+      window.location.href = ROLE_HOME[r];
+    } else {
+      pushToast("Could not switch workspace. Try again.", "rose");
+    }
+  };
 
   const profileSubtitle =
     role === "student"
@@ -360,6 +352,23 @@ export function AppShell({
       )}
     </div>
   );
+
+  if (!sessionReady) {
+    return (
+      <div className="min-h-screen bg-canvas p-4 sm:p-6 flex flex-col gap-4">
+        <div className="h-10 w-64 rounded-pill bg-surface animate-pulse" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="h-28 rounded-widget bg-surface animate-pulse"
+            />
+          ))}
+        </div>
+        <div className="h-64 rounded-widget bg-surface animate-pulse" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-canvas p-2 sm:p-3 lg:p-4 pb-24 md:pb-4 overflow-x-clip">
@@ -462,10 +471,11 @@ export function AppShell({
                   Settings
                 </span>
               </button>
-              <Link
-                href="/login"
+              <button
+                type="button"
+                onClick={handleLogout}
                 title="Log out"
-                className="flex items-center gap-3 rounded-pill px-3 py-2.5 text-[15px] font-semibold text-muted hover:text-rose hover:bg-rose-bg/50 transition-colors"
+                className="w-full flex items-center gap-3 rounded-pill px-3 py-2.5 text-[15px] font-semibold text-muted hover:text-rose hover:bg-rose-bg/50 transition-colors"
               >
                 <LogOut size={20} strokeWidth={1.75} className="shrink-0" />
                 <span
@@ -473,7 +483,7 @@ export function AppShell({
                 >
                   Log out
                 </span>
-              </Link>
+              </button>
             </div>
           </div>
 
@@ -715,13 +725,14 @@ export function AppShell({
             <Settings size={18} strokeWidth={1.75} />
             Settings
           </button>
-          <Link
-            href="/login"
+          <button
+            type="button"
+            onClick={handleLogout}
             className="flex items-center gap-3 rounded-row bg-rose-bg px-4 py-3 font-semibold text-rose"
           >
             <LogOut size={18} strokeWidth={1.75} />
             Log out
-          </Link>
+          </button>
         </div>
       </Drawer>
 
@@ -762,11 +773,11 @@ export function AppShell({
               {(["student", "instructor", "admin"] as Role[]).map((r) => (
                 <Button
                   key={r}
-                  variant={r === role ? "electric" : "outline"}
+                  variant={r === scope.role ? "electric" : "outline"}
                   size="sm"
                   onClick={() => {
                     setSettingsOpen(false);
-                    router.push(`/${r}`);
+                    void handleSwitchWorkspace(r);
                   }}
                 >
                   <span className="capitalize">{r}</span>
