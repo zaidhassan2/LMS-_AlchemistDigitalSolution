@@ -4,11 +4,13 @@ import React, { useState } from "react";
 import { ExternalLink, FileArchive } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAppStore } from "@/lib/store";
+import { gradeSchema } from "@/lib/validation/lessons";
 import { Widget } from "@/components/data/Widget";
 import { Button } from "@/components/ui/Button";
-import { StatusPill } from "@/components/ui/Badges";
+import { Chip, StatusPill } from "@/components/ui/Badges";
 import { Input, Textarea } from "@/components/ui/FormControls";
 import { HourTimeline } from "@/components/domain/DashboardItems";
+import { Submission } from "@/lib/types";
 
 export default function InstructorGradingPage() {
   const {
@@ -20,8 +22,14 @@ export default function InstructorGradingPage() {
     toGradeCount,
   } = useAppStore();
 
-  const pendingList = submissions
-    .filter((s) => s.status === "submitted")
+  const [filter, setFilter] = useState<"pending" | "graded" | "all">("pending");
+
+  const filtered = submissions
+    .filter((s) => {
+      if (filter === "pending") return s.status === "submitted";
+      if (filter === "graded") return s.status === "graded";
+      return true;
+    })
     .filter((s) => {
       if (!searchQuery) return true;
       const stu = profiles.find((p) => p.id === s.student_id);
@@ -30,17 +38,20 @@ export default function InstructorGradingPage() {
         stu?.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         asg?.title.toLowerCase().includes(searchQuery.toLowerCase())
       );
-    });
+    })
+    .sort((a, b) => (a.submitted_at ?? "").localeCompare(b.submitted_at ?? ""));
 
-  const [selectedId, setSelectedId] = useState<string>(
-    pendingList[0]?.id ?? ""
-  );
-  const [score, setScore] = useState("8");
+  const [selectedId, setSelectedId] = useState<string>("");
+  const [score, setScore] = useState("");
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  const activeSub =
-    pendingList.find((s) => s.id === selectedId) ?? pendingList[0] ?? null;
+  const activeSub: Submission | null =
+    filtered.find((s) => s.id === selectedId) ??
+    filtered.find((s) => s.status === "submitted") ??
+    filtered[0] ??
+    null;
   const activeStudent = activeSub
     ? profiles.find((p) => p.id === activeSub.student_id)
     : null;
@@ -48,23 +59,48 @@ export default function InstructorGradingPage() {
     ? assignments.find((a) => a.id === activeSub.assignment_id)
     : null;
 
+  const isQuiz = activeAsg?.kind === "quiz";
+  void isQuiz;
+
+  const handleSelect = (sub: Submission) => {
+    setSelectedId(sub.id);
+    setError("");
+    setFeedback(sub.feedback ?? "");
+    setScore(sub.score !== undefined ? String(sub.score) : "");
+  };
+
   const handleGrade = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeSub) return;
-    const numeric = Number(score);
-    if (Number.isNaN(numeric) || numeric < 0 || numeric > 10) {
-      setError("Enter a numeric grade between 0 and 10.");
+    if (!activeSub || submitting) return;
+    const max = activeAsg?.max_score ?? 10;
+    const parsed = gradeSchema.safeParse({ score, feedback });
+    if (!parsed.success) {
+      const errs = parsed.error.issues
+        .map((i) => i.message)
+        .filter(Boolean)
+        .join(" ");
+      setError(errs || "Check score and feedback.");
       return;
     }
-    if (!feedback.trim()) {
-      setError("Write short actionable feedback before marking graded.");
+    if (parsed.data.score > max) {
+      setError(`Score cannot exceed ${max} marks.`);
       return;
     }
     setError("");
-    gradeSubmission(activeSub.id, numeric, feedback.trim());
-    setFeedback("");
-    setScore("9");
+    setSubmitting(true);
+    gradeSubmission(activeSub.id, parsed.data.score, parsed.data.feedback);
+    setTimeout(() => {
+      setSubmitting(false);
+      setFeedback("");
+      setScore("");
+    }, 500);
   };
+
+  const githubSafe =
+    activeSub?.github_url &&
+    /^https:\/\/github\.com\//.test(activeSub.github_url)
+      ? activeSub.github_url
+      : null;
 
   return (
     <AppShell
@@ -87,17 +123,28 @@ export default function InstructorGradingPage() {
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <Widget
-          title="Pending submissions"
-          countText={`${pendingList.length} open`}
+          title="Submissions"
+          countText={`${filtered.length} shown`}
           className="lg:col-span-7"
+          rightSlot={
+            <div className="flex gap-1.5">
+              {(["pending", "graded", "all"] as const).map((f) => (
+                <Chip key={f} active={filter === f} onClick={() => setFilter(f)}>
+                  {f === "pending" ? "Pending" : f === "graded" ? "Graded" : "All"}
+                </Chip>
+              ))}
+            </div>
+          }
         >
-          {pendingList.length === 0 ? (
+          {filtered.length === 0 ? (
             <div className="rounded-row bg-mint-bg p-6 text-center text-ink font-semibold">
-              All queued submissions have been graded.
+              {filter === "pending"
+                ? "All queued submissions have been graded."
+                : "No submissions in this view yet."}
             </div>
           ) : (
             <div className="space-y-2.5">
-              {pendingList.map((sub) => {
+              {filtered.map((sub) => {
                 const stu = profiles.find((p) => p.id === sub.student_id);
                 const asg = assignments.find((a) => a.id === sub.assignment_id);
                 const isSelected = activeSub?.id === sub.id;
@@ -105,10 +152,7 @@ export default function InstructorGradingPage() {
                   <button
                     key={sub.id}
                     type="button"
-                    onClick={() => {
-                      setSelectedId(sub.id);
-                      setError("");
-                    }}
+                    onClick={() => handleSelect(sub)}
                     className={`w-full text-left rounded-row p-4 transition-colors flex flex-wrap items-center justify-between gap-3 ${
                       isSelected
                         ? "bg-electric-50 border border-electric"
@@ -126,7 +170,13 @@ export default function InstructorGradingPage() {
                         Submitted {sub.submitted_at}
                       </p>
                     </div>
-                    <StatusPill tone="butter">Needs grade</StatusPill>
+                    {sub.status === "graded" ? (
+                      <StatusPill tone="mint">
+                        Graded · {sub.score}/{asg?.max_score ?? "—"}
+                      </StatusPill>
+                    ) : (
+                      <StatusPill tone="butter">Needs grade</StatusPill>
+                    )}
                   </button>
                 );
               })}
@@ -139,8 +189,8 @@ export default function InstructorGradingPage() {
             <p className="text-[15px] text-muted py-8 text-center">
               Select a submission from the queue to grade.
             </p>
-          ) : (
-            <form onSubmit={handleGrade} className="space-y-4">
+          ) : activeSub.status === "graded" ? (
+            <div className="space-y-4">
               <div className="rounded-row bg-canvas p-4 space-y-2">
                 <p className="text-[12px] font-bold uppercase tracking-[0.06em] text-muted">
                   {activeAsg.module_name}
@@ -149,30 +199,64 @@ export default function InstructorGradingPage() {
                   {activeStudent.full_name}
                 </h3>
                 <p className="text-[14px] text-text">{activeAsg.title}</p>
-
+                <StatusPill tone="mint">
+                  Graded · {activeSub.score}/{activeAsg.max_score}
+                </StatusPill>
+              </div>
+              <div className="rounded-row bg-canvas p-4">
+                <p className="text-[13px] font-bold uppercase tracking-[0.06em] text-muted mb-2">
+                  Feedback given
+                </p>
+                <p className="text-[15px] text-text whitespace-pre-line">
+                  {activeSub.feedback}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleGrade} className="space-y-4">
+              <div className="rounded-row bg-canvas p-4 space-y-2">
+                <p className="text-[12px] font-bold uppercase tracking-[0.06em] text-muted">
+                  {activeAsg.module_name}
+                  {activeAsg.kind === "quiz" ? " · Quiz" : ""}
+                </p>
+                <h3 className="font-heading text-[18px] font-semibold text-ink">
+                  {activeStudent.full_name}
+                </h3>
+                <p className="text-[14px] text-text">{activeAsg.title}</p>
                 {activeSub.github_url ? (
-                  <a
-                    href={activeSub.github_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-electric hover:underline pt-1"
-                  >
-                    <ExternalLink size={15} strokeWidth={1.75} />
-                    <span>Open GitHub repository</span>
-                  </a>
-                ) : (
+                  githubSafe ? (
+                    <a
+                      href={githubSafe}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-electric hover:underline pt-1"
+                    >
+                      <ExternalLink size={15} strokeWidth={1.75} />
+                      <span>Open GitHub repository</span>
+                    </a>
+                  ) : (
+                    <span className="text-[13px] text-rose font-medium pt-1 inline-block">
+                      Submitted link is not a valid github.com URL.
+                    </span>
+                  )
+                ) : activeSub.file_name ? (
                   <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-ink pt-1">
                     <FileArchive size={15} strokeWidth={1.75} />
                     <span>{activeSub.file_name}</span>
                   </span>
-                )}
+                ) : activeSub.answers ? (
+                  <p className="text-[13px] text-muted pt-1">
+                    Quiz answers submitted — score is computed automatically;
+                    review and adjust marks below.
+                  </p>
+                ) : null}
               </div>
 
               <Input
-                label="Score (out of 10)"
+                label={`Score (out of ${activeAsg.max_score})`}
                 type="number"
                 min={0}
-                max={10}
+                max={activeAsg.max_score}
                 value={score}
                 onChange={(e) => setScore(e.target.value)}
               />
@@ -185,11 +269,13 @@ export default function InstructorGradingPage() {
               />
 
               {error && (
-                <p className="text-[13px] font-medium text-rose">{error}</p>
+                <p role="alert" className="text-[13px] font-medium text-rose">
+                  {error}
+                </p>
               )}
 
-              <Button type="submit" variant="volt" fullWidth>
-                Mark graded
+              <Button type="submit" variant="volt" fullWidth disabled={submitting}>
+                {submitting ? "Marking…" : "Mark graded"}
               </Button>
             </form>
           )}

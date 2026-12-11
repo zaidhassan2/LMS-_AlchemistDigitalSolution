@@ -39,13 +39,23 @@ export default function InstructorDashboardPage() {
   const router = useRouter();
   const {
     batches,
+    courses,
+    enrollments,
     submissions,
     assignments,
     profiles,
+    messages,
     toGradeCount,
     unreadDirectMessagesCount,
     searchQuery,
   } = useAppStore();
+
+  const myStudentCount = new Set(enrollments.map((e) => e.student_id)).size;
+  const myPublishedCourses = courses.filter((c) => c.status === "Published").length;
+  const recentMessages = [...messages]
+    .filter((m) => !m.batch_id)
+    .sort((a, b) => b.sent_at.localeCompare(a.sent_at))
+    .slice(0, 4);
 
   const pendingSubmissions = submissions
     .filter((s) => s.status === "submitted")
@@ -74,7 +84,17 @@ export default function InstructorDashboardPage() {
       }
     >
       <StatRow>
-        <StatWidget label="My batches" value={3} meta="74 active learners" />
+        <StatWidget
+          label="My active students"
+          value={myStudentCount}
+          meta={`${batches.length} active batches`}
+        />
+        <StatWidget
+          label="My published courses"
+          value={myPublishedCourses}
+          meta="Open builder →"
+          onClick={() => router.push("/instructor/courses")}
+        />
         <StatWidget
           label="To grade"
           value={toGradeCount}
@@ -82,10 +102,9 @@ export default function InstructorDashboardPage() {
           highlight
           onClick={() => router.push("/instructor/grading")}
         />
-        <StatWidget label="Avg quiz score" value="74%" meta="+4% vs last week" />
         <StatWidget
           label="Unread messages"
-          value={Math.max(5, unreadDirectMessagesCount + 1)}
+          value={unreadDirectMessagesCount}
           meta="Open inbox →"
           onClick={() => router.push("/instructor/messages")}
         />
@@ -143,6 +162,40 @@ export default function InstructorDashboardPage() {
               })
             )}
           </div>
+        </Widget>
+
+        {/* Recent student messages */}
+        <Widget
+          title="Recent student messages"
+          countText={`${recentMessages.length} latest`}
+          actionLabel="Open inbox"
+          actionHref="/instructor/messages"
+          className="lg:col-span-12"
+        >
+          {recentMessages.length === 0 ? (
+            <p className="rounded-row bg-canvas px-4 py-6 text-center text-[15px] text-muted">
+              No direct messages yet.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {recentMessages.map((m) => {
+                const sender = profiles.find((p) => p.id === m.sender_id);
+                return (
+                  <div
+                    key={m.id}
+                    className="rounded-row bg-canvas px-4 py-3"
+                  >
+                    <p className="text-[13px] font-semibold text-muted">
+                      {sender?.full_name ?? "Student"} · {m.sent_at}
+                    </p>
+                    <p className="text-[15px] text-text mt-1 line-clamp-2">
+                      {m.body}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </Widget>
       </div>
     </AppShell>

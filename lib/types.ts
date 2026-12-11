@@ -185,7 +185,7 @@ export type Announcement = {
   created_at: string;
   read_count: number;
   total_recipients: number;
-  is_read: boolean;
+  is_read?: boolean;
 };
 
 export type Message = {

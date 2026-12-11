@@ -50,6 +50,30 @@ export async function listLessons(
     .map((l) => ({ ...l, resources: l.resources.map((r) => ({ ...r })) }));
 }
 
+// Returns ALL lessons of a course the viewer may see the shell of — including
+// Draft lessons — so the UI can render locked rows. Callers must check
+// lesson.status/enrollment before allowing playback.
+export async function listCourseLessonsForViewer(
+  scope: Scope,
+  courseId: string
+): Promise<Lesson[]> {
+  await apiDelay(120);
+  let enrolled = false;
+  if (scope.role === "admin") enrolled = true;
+  else if (scope.role === "instructor") {
+    enrolled = instructorScope(scope).courseIds.includes(courseId);
+  } else {
+    enrolled = db.enrollments.some(
+      (e) => e.student_id === scope.userId && e.course_id === courseId
+    );
+  }
+  if (!enrolled) return [];
+  return db.lessons
+    .filter((l) => l.course_id === courseId)
+    .sort((a, b) => a.order_index - b.order_index)
+    .map((l) => ({ ...l, resources: l.resources.map((r) => ({ ...r })) }));
+}
+
 export async function getLessonForStudent(
   scope: Scope,
   lessonId: string

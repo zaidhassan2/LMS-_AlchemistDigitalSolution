@@ -32,13 +32,13 @@ import { useAppStore } from "@/lib/store";
 import { can, NAV_BY_ROLE, ROLE_HOME } from "@/lib/auth/permissions";
 import { logout as apiLogout, login as apiLogin } from "@/lib/api/auth";
 import { DEMO_CREDENTIALS } from "@/lib/auth/demo";
-import { formatPKR } from "@/lib/mock-data";
 import { Role } from "@/lib/types";
 import { ArrowCircle, Button, IconButton } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badges";
 import { Drawer, Modal, Popover } from "@/components/ui/Overlays";
 import { Input, Select } from "@/components/ui/FormControls";
 import { ProgressRing } from "@/components/data/Progress";
+import { formatPKR } from "@/lib/utils";
 
 type NavItem = {
   href: string;
@@ -226,7 +226,12 @@ export function AppShell({
   };
 
   // Profile panel 3 progress rings per role
-  const studentRings = enrollments.slice(0, 3).map((e) => {
+  const studentRings: {
+    value: number;
+    label: string;
+    sublabel: string;
+    large: boolean;
+  }[] = enrollments.slice(0, 3).map((e) => {
     const course = courses.find((c) => c.id === e.course_id);
     return {
       value: e.progress_pct,
@@ -372,6 +377,12 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-canvas p-2 sm:p-3 lg:p-4 pb-24 md:pb-4 overflow-x-clip">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-pill focus:bg-electric focus:px-5 focus:py-2.5 focus:text-[14px] focus:font-semibold focus:text-white"
+      >
+        Skip to content
+      </a>
       <div className="mx-auto max-w-[1440px] rounded-frame bg-canvas flex gap-4 items-start">
         {/* LEFT SIDEBAR: Desktop collapsible (248px / 76px) + Tablet rail (76px) */}
         <aside
@@ -498,7 +509,10 @@ export function AppShell({
         </aside>
 
         {/* MAIN CANVAS */}
-        <main className="flex-1 min-w-0 px-1 sm:px-2 py-2">
+        <main
+          id="main-content"
+          className="flex-1 min-w-0 px-1 sm:px-2 py-2"
+        >
           {/* PageHeader */}
           <header className="flex flex-wrap items-start justify-between gap-4 mb-6">
             <div>
@@ -541,7 +555,7 @@ export function AppShell({
                     </span>
                     <button
                       type="button"
-                      onClick={() => markAllNotificationsRead(role)}
+                      onClick={() => markAllNotificationsRead()}
                       className="text-[13px] font-semibold text-electric hover:underline"
                     >
                       Mark all read

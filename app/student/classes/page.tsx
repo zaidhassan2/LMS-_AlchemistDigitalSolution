@@ -1,8 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { Lock } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAppStore } from "@/lib/store";
+import { listCourseLessonsForViewer } from "@/lib/api/lessons";
 import { Widget } from "@/components/data/Widget";
 import { Donut } from "@/components/data/Charts";
 import {
@@ -11,49 +13,89 @@ import {
 } from "@/components/domain/CourseBanners";
 import { LessonRow } from "@/components/domain/DashboardItems";
 import { ChatThread } from "@/components/domain/MessagingWidgets";
+import { Lesson } from "@/lib/types";
 
 export default function StudentClassesPage() {
   const {
     enrollments,
     courses,
-    lessons,
     lessonProgress,
     messages,
     profiles,
     currentProfile,
     sendMessage,
     searchQuery,
+    scope,
   } = useAppStore();
 
-  const webEnrollment = enrollments.find((e) => e.id === "enr-hamza-web");
-  const mernLessons = lessons
-    .filter((l) => l.course_id === "course-mern")
-    .filter((l) =>
-      searchQuery
-        ? l.title.toLowerCase().includes(searchQuery.toLowerCase())
-        : true
-    )
-    .sort((a, b) => a.order_index - b.order_index);
+  const [lessonsByCourse, setLessonsByCourse] = useState<Record<string, Lesson[]>>({});
 
-  const completedCount = mernLessons.filter((l) =>
+  const enrolledCourseIds = enrollments.map((e) => e.course_id);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const entries = await Promise.all(
+        enrolledCourseIds.map(async (cid) => {
+          const rows = await listCourseLessonsForViewer(scope, cid);
+          return [cid, rows] as const;
+        })
+      );
+      if (!cancelled) {
+        setLessonsByCourse(Object.fromEntries(entries));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enrolledCourseIds.join(","), scope.userId]);
+
+  // Primary class = enrolment with the most progress (fallback: first).
+  const primaryEnrollment = [...enrollments].sort(
+    (a, b) => b.progress_pct - a.progress_pct
+  )[0];
+  const primaryCourse = courses.find(
+    (c) => c.id === primaryEnrollment?.course_id
+  );
+  const primaryBatchId = primaryEnrollment?.batch_id;
+
+  const courseLessons = primaryCourse
+    ? lessonsByCourse[primaryCourse.id] ?? []
+    : [];
+
+  const visibleLessons = courseLessons.filter((l) =>
+    searchQuery
+      ? l.title.toLowerCase().includes(searchQuery.toLowerCase())
+      : true
+  );
+
+  const publishedLessons = visibleLessons.filter(
+    (l) => l.status === "Published"
+  );
+  const completedCount = publishedLessons.filter((l) =>
     lessonProgress.some(
       (lp) => lp.lesson_id === l.id && lp.status === "completed"
     )
   ).length;
 
   const nextLesson =
-    mernLessons.find(
+    publishedLessons.find(
       (l) =>
         !lessonProgress.some(
           (lp) => lp.lesson_id === l.id && lp.status === "completed"
         )
-    ) ?? mernLessons[0];
+    ) ?? publishedLessons[0];
 
-  const batchMessages = messages.filter(
-    (m) => m.thread_id === "batch-web-04"
-  );
+  const batchMessages = messages.filter((m) => m.batch_id === primaryBatchId);
 
-  const otherCourses = courses.filter((c) => c.id !== "course-mern").slice(0, 3);
+  const otherCourses = enrollments
+    .map((e) => courses.find((c) => c.id === e.course_id))
+    .filter(
+      (c): c is NonNullable<typeof c> =>
+        Boolean(c) && c?.id !== primaryCourse?.id
+    )
+    .slice(0, 3);
   const tints: Array<"lilac" | "ink" | "volt"> = ["lilac", "ink", "volt"];
 
   return (
@@ -61,93 +103,169 @@ export default function StudentClassesPage() {
       role="student"
       title="My Classes"
       rightWidget={
-        <ChatThread
-          title="Batch 04 group (28 classmates)"
-          subtitle="Web Development · Live channel"
-          messages={batchMessages}
-          profiles={profiles}
-          currentProfileId={currentProfile.id}
-          compact
-          unreadDividerCount={2}
-          onSend={(body) =>
-            sendMessage("batch-web-04", body, { batch_id: "batch-web-04" })
-          }
-        />
+        primaryBatchId ? (
+          <ChatThread
+            title="Batch group chat"
+            subtitle="Live channel"
+            messages={batchMessages}
+            profiles={profiles}
+            currentProfileId={currentProfile.id}
+            compact
+            unreadDividerCount={2}
+            onSend={(body) =>
+              sendMessage(primaryBatchId, body, { batch_id: primaryBatchId })
+            }
+          />
+        ) : undefined
       }
     >
-      {/* Hero Class Banner */}
-      <ClassHeroBanner
-        title="Web Development — Batch 04"
-        lessonsLabel={`${webEnrollment?.lessons_completed ?? 24}/${
-          webEnrollment?.lessons_total ?? 30
-        } lessons`}
-        nextLabel={`Next: Lesson ${nextLesson?.lesson_number ?? 25} · Express routing`}
-        playHref={`/student/player/${nextLesson?.id ?? "lesson-25"}`}
-      />
-
-      {/* Continue lessons + Task progress donut */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start pt-2">
-        <Widget
-          title="Continue lessons"
-          countText={`${completedCount} completed`}
-          actionLabel="View all"
-          actionHref={`/student/player/${nextLesson?.id ?? "lesson-25"}`}
-          className="lg:col-span-8"
-        >
-          <div className="space-y-2.5">
-            {mernLessons.slice(0, 5).map((lesson) => {
-              const prog = lessonProgress.find(
-                (lp) => lp.lesson_id === lesson.id
-              );
-              const status = prog?.status ?? "upcoming";
-              return (
-                <LessonRow
-                  key={lesson.id}
-                  lessonNumber={lesson.lesson_number}
-                  title={lesson.title}
-                  duration={lesson.duration}
-                  status={status}
-                  metaLabel={lesson.due_label ?? "Upcoming"}
-                  href={`/student/player/${lesson.id}`}
-                />
-              );
-            })}
-          </div>
-        </Widget>
-
-        <div className="lg:col-span-4">
-          <Donut
-            title="Task progress"
-            centerValue={`${webEnrollment?.progress_pct ?? 80}%`}
-            centerLabel="On track"
-            slices={[
-              { name: "Completed", value: 64, color: "#2F5BFF" },
-              { name: "In progress", value: 24, color: "#63CFF2" },
-              { name: "Overdue", value: 12, color: "#E0435E" },
-            ]}
+      {primaryCourse && primaryEnrollment ? (
+        <>
+          {/* Hero Class Banner */}
+          <ClassHeroBanner
+            title={primaryCourse.title}
+            lessonsLabel={`${primaryEnrollment.lessons_completed}/${primaryEnrollment.lessons_total} lessons`}
+            nextLabel={
+              nextLesson
+                ? `Next: Lesson ${nextLesson.lesson_number} · ${nextLesson.title}`
+                : "Course complete — review notes"
+            }
+            playHref={
+              nextLesson
+                ? `/student/player/${nextLesson.id}`
+                : "/student/certificate"
+            }
           />
-        </div>
-      </div>
 
-      {/* Other courses compact stacked mini-banners */}
-      <div className="space-y-3">
-        <h2 className="font-heading text-[18px] font-semibold text-ink">
-          Other courses
-        </h2>
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-          {otherCourses.map((course, i) => {
-            const first = lessons.find((l) => l.course_id === course.id);
-            return (
-              <MiniCourseBanner
-                key={course.id}
-                course={course}
-                tint={tints[i % tints.length]}
-                href={`/student/player/${first?.id ?? "lesson-25"}`}
+          {/* Continue lessons + Task progress donut */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start pt-2">
+            <Widget
+              title="Continue lessons"
+              countText={`${completedCount} completed`}
+              actionLabel="Open player"
+              actionHref={
+                nextLesson
+                  ? `/student/player/${nextLesson.id}`
+                  : "/student/classes"
+              }
+              className="lg:col-span-8"
+            >
+              <div className="space-y-2.5">
+                {visibleLessons.slice(0, 6).map((lesson) => {
+                  const locked = lesson.status !== "Published";
+                  if (locked) {
+                    return (
+                      <div
+                        key={lesson.id}
+                        aria-disabled="true"
+                        className="flex items-center justify-between gap-4 rounded-row px-4 py-3.5 bg-surface border border-line opacity-70"
+                      >
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          <span className="w-9 h-9 rounded-pill bg-canvas text-muted text-[14px] font-bold inline-flex items-center justify-center shrink-0">
+                            {lesson.lesson_number}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-[15px] text-muted truncate">
+                              {lesson.title}
+                            </p>
+                            <p className="text-[13px] text-muted">
+                              {lesson.duration}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted shrink-0">
+                          <Lock size={13} strokeWidth={2} />
+                          Draft
+                        </span>
+                      </div>
+                    );
+                  }
+                  const prog = lessonProgress.find(
+                    (lp) => lp.lesson_id === lesson.id
+                  );
+                  const status = prog?.status ?? "upcoming";
+                  return (
+                    <LessonRow
+                      key={lesson.id}
+                      lessonNumber={lesson.lesson_number}
+                      title={lesson.title}
+                      duration={lesson.duration}
+                      status={status}
+                      metaLabel={lesson.due_label ?? "Upcoming"}
+                      href={`/student/player/${lesson.id}`}
+                    />
+                  );
+                })}
+                {visibleLessons.length === 0 && (
+                  <p className="rounded-row bg-canvas px-4 py-6 text-center text-[15px] text-muted">
+                    {courseLessons.length === 0
+                      ? "Lessons are still being prepared for this course."
+                      : "No lessons match your search."}
+                  </p>
+                )}
+              </div>
+            </Widget>
+
+            <div className="lg:col-span-4">
+              <Donut
+                title="Task progress"
+                centerValue={`${primaryEnrollment.progress_pct}%`}
+                centerLabel="On track"
+                slices={[
+                  {
+                    name: "Completed",
+                    value: primaryEnrollment.progress_pct,
+                    color: "#2F5BFF",
+                  },
+                  {
+                    name: "Remaining",
+                    value: Math.max(
+                      0,
+                      100 - primaryEnrollment.progress_pct
+                    ),
+                    color: "#ECEDF1",
+                  },
+                ]}
               />
-            );
-          })}
-        </div>
-      </div>
+            </div>
+          </div>
+
+          {/* Other courses compact stacked mini-banners */}
+          {otherCourses.length > 0 && (
+            <div className="space-y-3">
+              <h2 className="font-heading text-[18px] font-semibold text-ink">
+                Other courses
+              </h2>
+              <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+                {otherCourses.map((course, i) => {
+                  const firstPublished = (
+                    lessonsByCourse[course.id] ?? []
+                  ).find((l) => l.status === "Published");
+                  return (
+                    <MiniCourseBanner
+                      key={course.id}
+                      course={course}
+                      tint={tints[i % tints.length]}
+                      href={
+                        firstPublished
+                          ? `/student/player/${firstPublished.id}`
+                          : "/student/classes"
+                      }
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </>
+      ) : (
+        <Widget title="My Classes">
+          <p className="text-[15px] text-muted py-8 text-center">
+            You are not enrolled in any course yet. Contact the academy office
+            to join a batch.
+          </p>
+        </Widget>
+      )}
     </AppShell>
   );
 }

@@ -12,18 +12,18 @@ export function studentScope(scope: Scope) {
   return {
     enrollments: db.enrollments.filter((e) => e.student_id === scope.userId),
     batchIds: [
-      ...new Set(
+      ...Array.from(new Set(
         db.enrollments
           .filter((e) => e.student_id === scope.userId)
           .map((e) => e.batch_id)
-      ),
+      )),
     ],
     courseIds: [
-      ...new Set(
+      ...Array.from(new Set(
         db.enrollments
           .filter((e) => e.student_id === scope.userId)
           .map((e) => e.course_id)
-      ),
+      )),
     ],
   };
 }
@@ -38,7 +38,7 @@ export function instructorScope(scope: Scope) {
   const studentIds = db.enrollments
     .filter((e) => batchIds.includes(e.batch_id) || courseIds.includes(e.course_id))
     .map((e) => e.student_id);
-  return { batchIds, courseIds, studentIds: [...new Set(studentIds)] };
+  return { batchIds, courseIds, studentIds: Array.from(new Set(studentIds)) };
 }
 
 export function isStudentEnrolled(scope: Scope, courseId: string): boolean {

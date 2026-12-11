@@ -1,13 +1,220 @@
 "use client";
 
-import React, { useState } from "react";
-import { CheckCircle2, Copy, Download, Printer, Search, ShieldAlert } from "lucide-react";
-import { Certificate, Payment, Profile, Batch } from "@/lib/types";
-import { CERTIFICATES, formatPKR } from "@/lib/mock-data";
+import React, { useEffect, useState } from "react";
+import {
+  CheckCircle2,
+  Clock,
+  Copy,
+  Download,
+  Printer,
+  Search,
+  ShieldAlert,
+} from "lucide-react";
+import {
+  Batch,
+  Certificate,
+  Payment,
+  Profile,
+} from "@/lib/types";
+import {
+  listPublicCertificateCodes,
+  verifyCertificate,
+} from "@/lib/api/certificates";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/FormControls";
 import { StatusPill } from "@/components/ui/Badges";
 import { CertificateScroll } from "@/components/illustrations";
+import { formatPKR } from "@/lib/utils";
+
+export function VerifyForm({
+  initialCode = "",
+  compact = false,
+  leftHeader,
+}: {
+  initialCode?: string;
+  compact?: boolean;
+  leftHeader?: React.ReactNode;
+}) {
+  const [query, setQuery] = useState(initialCode);
+  const [error, setError] = useState("");
+  const [checked, setChecked] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<Certificate | null>(null);
+  const [sampleCodes, setSampleCodes] = useState<string[]>([]);
+
+  useEffect(() => {
+    listPublicCertificateCodes().then(setSampleCodes).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!initialCode) return;
+    handleLookup(initialCode);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialCode]);
+
+  const handleLookup = async (raw: string) => {
+    const cleaned = raw.trim().toUpperCase();
+    if (!cleaned) {
+      setError("Enter a certificate ID such as FGL-2026-0418.");
+      setChecked(false);
+      setResult(null);
+      return;
+    }
+    if (!/^FGL-\d{4}-\d{4}$/.test(cleaned)) {
+      setError("Format must match FGL-YYYY-NNNN (e.g. FGL-2026-0418).");
+      setChecked(false);
+      setResult(null);
+      return;
+    }
+    setError("");
+    setLoading(true);
+    const found = await verifyCertificate(cleaned).catch(() => null);
+    setLoading(false);
+    setResult(found);
+    setChecked(true);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void handleLookup(query);
+  };
+
+  const handleCopy = () => {
+    if (!result) return;
+    const url = `${window.location.origin}/verify/${result.certificate_code}`;
+    navigator.clipboard?.writeText(url).catch(() => {});
+  };
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      {/* Left 7 columns: title, input, sample IDs */}
+      <div className="lg:col-span-7 space-y-5">
+        {leftHeader}
+
+        <form
+          onSubmit={handleSubmit}
+          className="flex flex-col sm:flex-row items-start sm:items-end gap-3"
+        >
+          <div className="flex-1 w-full">
+            <Input
+              label="Certificate ID"
+              hideLabel={compact}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Enter certificate ID (e.g. FGL-2026-0418)"
+              error={error}
+            />
+          </div>
+          <Button
+            type="submit"
+            variant="ink"
+            size="md"
+            className="w-full sm:w-auto shrink-0"
+            disabled={loading}
+          >
+            <Search size={17} strokeWidth={1.75} />
+            {loading ? "Checking…" : "Verify ID"}
+          </Button>
+        </form>
+
+        <div className="flex flex-wrap items-center gap-2 text-[14px] text-text">
+          <span className="font-medium text-muted">Sample IDs:</span>
+          {sampleCodes.map((code) => (
+            <button
+              key={code}
+              type="button"
+              onClick={() => {
+                setQuery(code);
+                setError("");
+                void handleLookup(code);
+              }}
+              className="rounded-pill bg-surface border border-line px-3.5 py-1.5 text-[14px] font-semibold text-ink hover:border-electric hover:text-electric transition-colors"
+            >
+              {code}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Right 5 columns: 200px 3D certificate scroll + live Verified preview card */}
+      <div className="lg:col-span-5 flex flex-col items-center lg:items-end gap-4">
+        <div className="w-full rounded-panel bg-surface p-6 border border-line relative overflow-visible">
+          <div className="flex justify-center -mt-12 mb-3 pointer-events-none">
+            <CertificateScroll className="w-[200px] h-[200px]" />
+          </div>
+
+          {checked && !result ? (
+            <div className="rounded-row bg-rose-bg p-4 flex items-start gap-3 text-ink">
+              <ShieldAlert
+                size={20}
+                strokeWidth={1.75}
+                className="text-rose shrink-0 mt-0.5"
+              />
+              <div>
+                <p className="font-semibold text-[16px]">
+                  No certificate found for &ldquo;{query.trim().toUpperCase()}
+                  &rdquo;
+                </p>
+                <p className="text-[14px] text-text mt-1">
+                  Double-check the printed ID or contact the Johar Town
+                  admissions desk.
+                </p>
+              </div>
+            </div>
+          ) : result ? (
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-pill bg-volt px-3.5 py-1 text-[14px] font-bold text-ink">
+                  <CheckCircle2 size={15} strokeWidth={2} />
+                  Verified
+                </span>
+                <span className="text-[14px] font-semibold text-muted">
+                  Live lookup
+                </span>
+              </div>
+
+              <h3 className="font-display text-[20px] font-bold text-ink">
+                {result.student_name}
+              </h3>
+              <p className="text-[16px] text-text">
+                <strong className="text-ink">{result.course_title}</strong> ·{" "}
+                {result.batch_name}
+              </p>
+              <div className="pt-2 border-t border-line flex flex-wrap items-center justify-between gap-2 text-[14px] text-muted">
+                <span>ID: {result.certificate_code}</span>
+                <span>Issued {result.issue_date}</span>
+              </div>
+              <div className="flex gap-2 pt-1">
+                <Button variant="outline" size="sm" onClick={handleCopy}>
+                  <Copy size={14} strokeWidth={1.75} />
+                  Copy link
+                </Button>
+                <Button
+                  variant="electric"
+                  size="sm"
+                  onClick={() =>
+                    window.open(
+                      `/verify/${result.certificate_code}`,
+                      "_blank",
+                      "noopener,noreferrer"
+                    )
+                  }
+                >
+                  <Download size={14} strokeWidth={1.75} />
+                  Open public page
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <p className="text-[14px] text-muted text-center py-4">
+              Enter a certificate ID to run a live lookup.
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function CertificatePreview({
   certificate,
@@ -135,156 +342,6 @@ export function CertificatePreview({
             <Download size={15} strokeWidth={1.75} />
             Download PDF
           </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export function VerifyForm({
-  initialCode = "",
-  compact = false,
-  leftHeader,
-}: {
-  initialCode?: string;
-  compact?: boolean;
-  leftHeader?: React.ReactNode;
-}) {
-  const [query, setQuery] = useState(initialCode);
-  const [error, setError] = useState("");
-  const [checked, setChecked] = useState(Boolean(initialCode));
-  const [result, setResult] = useState<Certificate | null>(() =>
-    initialCode
-      ? CERTIFICATES.find(
-          (c) => c.certificate_code.toUpperCase() === initialCode.toUpperCase()
-        ) ?? null
-      : CERTIFICATES[0]
-  );
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = query.trim().toUpperCase();
-    if (!cleaned) {
-      setError("Enter a certificate ID such as FGL-2026-0418.");
-      setChecked(false);
-      return;
-    }
-    if (!/^FGL-\d{4}-\d{4}$/.test(cleaned)) {
-      setError("Format must match FGL-YYYY-NNNN (e.g. FGL-2026-0418).");
-      setChecked(false);
-      return;
-    }
-    setError("");
-    const found =
-      CERTIFICATES.find((c) => c.certificate_code.toUpperCase() === cleaned) ??
-      null;
-    setResult(found);
-    setChecked(true);
-  };
-
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-      {/* Left 7 columns: title, input, sample IDs */}
-      <div className="lg:col-span-7 space-y-5">
-        {leftHeader}
-
-        <form
-          onSubmit={handleSubmit}
-          className="flex flex-col sm:flex-row items-start sm:items-end gap-3"
-        >
-          <div className="flex-1 w-full">
-            <Input
-              label="Certificate ID"
-              hideLabel={compact}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Enter certificate ID (e.g. FGL-2026-0418)"
-              error={error}
-            />
-          </div>
-          <Button
-            type="submit"
-            variant="ink"
-            size="md"
-            className="w-full sm:w-auto shrink-0"
-          >
-            <Search size={17} strokeWidth={1.75} />
-            Verify ID
-          </Button>
-        </form>
-
-        <div className="flex flex-wrap items-center gap-2 text-[14px] text-text">
-          <span className="font-medium text-muted">Sample IDs:</span>
-          {CERTIFICATES.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => {
-                setQuery(c.certificate_code);
-                setError("");
-                setResult(c);
-                setChecked(true);
-              }}
-              className="rounded-pill bg-surface border border-line px-3.5 py-1.5 text-[14px] font-semibold text-ink hover:border-electric hover:text-electric transition-colors"
-            >
-              {c.certificate_code}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Right 5 columns: 200px 3D certificate scroll + live Verified preview card */}
-      <div className="lg:col-span-5 flex flex-col items-center lg:items-end gap-4">
-        <div className="w-full rounded-panel bg-surface p-6 border border-line relative overflow-visible">
-          <div className="flex justify-center -mt-12 mb-3 pointer-events-none">
-            <CertificateScroll className="w-[200px] h-[200px]" />
-          </div>
-
-          {checked && !result ? (
-            <div className="rounded-row bg-rose-bg p-4 flex items-start gap-3 text-ink">
-              <ShieldAlert
-                size={20}
-                strokeWidth={1.75}
-                className="text-rose shrink-0 mt-0.5"
-              />
-              <div>
-                <p className="font-semibold text-[16px]">
-                  No certificate found for &ldquo;{query.trim().toUpperCase()}
-                  &rdquo;
-                </p>
-                <p className="text-[14px] text-text mt-1">
-                  Double-check the printed ID or contact the Johar Town
-                  admissions desk.
-                </p>
-              </div>
-            </div>
-          ) : (
-            result && (
-              <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-pill bg-volt px-3.5 py-1 text-[14px] font-bold text-ink">
-                    <CheckCircle2 size={15} strokeWidth={2} />
-                    Verified
-                  </span>
-                  <span className="text-[14px] font-semibold text-muted">
-                    {checked ? "Live lookup" : "Sample preview"}
-                  </span>
-                </div>
-
-                <h3 className="font-display text-[20px] font-bold text-ink">
-                  {result.student_name}
-                </h3>
-                <p className="text-[16px] text-text">
-                  <strong className="text-ink">{result.course_title}</strong> ·{" "}
-                  {result.batch_name}
-                </p>
-                <div className="pt-2 border-t border-line flex flex-wrap items-center justify-between gap-2 text-[14px] text-muted">
-                  <span>ID: {result.certificate_code}</span>
-                  <span>Issued {result.issue_date}</span>
-                </div>
-              </div>
-            )
-          )}
         </div>
       </div>
     </div>

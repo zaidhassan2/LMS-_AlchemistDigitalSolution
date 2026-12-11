@@ -93,7 +93,7 @@ export const db = {
   lessons: seedLessons(),
   lessonProgress: INITIAL_LESSON_PROGRESS.map((p) => ({ ...p })),
   assignments: seedAssignments(),
-  quizQuestions: [] as Record<string, QuizQuestion[]>,
+  quizQuestions: [] as unknown as Record<string, QuizQuestion[]>,
   submissions: INITIAL_SUBMISSIONS.map((s) => ({ ...s })),
   payments: INITIAL_PAYMENTS.map((p) => ({ ...p })),
   announcements: INITIAL_ANNOUNCEMENTS.map((a) => ({ ...a })),

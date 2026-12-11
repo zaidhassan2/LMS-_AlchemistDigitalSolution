@@ -1,17 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, X } from "lucide-react";
-import {
-  ACADEMY_STATS,
-  COURSES,
-  LEARNING_TRACKS,
-  LESSONS,
-  MODULES,
-  PROFILES,
-  formatPKR,
-} from "@/lib/mock-data";
+import * as analyticsApi from "@/lib/api/analytics";
 import { Course, CourseCategory } from "@/lib/types";
 import { LandingFrame, LandingNav } from "@/components/layout/LandingChrome";
 import { ArrowCircle, Button } from "@/components/ui/Button";
@@ -23,6 +15,7 @@ import { ProgressRing } from "@/components/data/Progress";
 import { BannerTheme, CourseBanner } from "@/components/domain/CourseBanners";
 import { VerifyForm } from "@/components/domain/CertificateAndReceipt";
 import { IsoLaptop } from "@/components/illustrations";
+import { formatPKR } from "@/lib/utils";
 
 const TOPIC_CHIPS = [
   "HTML & CSS",
@@ -83,19 +76,51 @@ const BATCH_STEPS = [
   },
 ];
 
+type Catalog = Awaited<ReturnType<typeof analyticsApi.getPublicCatalog>>;
+
 export default function LandingPage() {
+  const [catalog, setCatalog] = useState<Catalog | null>(null);
+
+  useEffect(() => {
+    analyticsApi
+      .getPublicCatalog()
+      .then(setCatalog)
+      .catch(() => setCatalog(null));
+  }, []);
+
+  const COURSES = catalog?.courses ?? [];
+  const LEARNING_TRACKS = catalog?.tracks ?? [];
+  const MODULES = catalog?.modules ?? [];
+  const LESSONS = catalog?.lessons ?? [];
+  const INSTRUCTORS = catalog?.instructors ?? [];
+  const ACADEMY_STATS = catalog?.stats ?? {
+    activeStudents: 0,
+    publishedCourses: 0,
+    avgBatchCompletion: 0,
+    activeBatchesCount: 0,
+    basePendingDuesPkr: 0,
+    baseInstructorToGradeCount: 0,
+  };
+
   const [categoryFilter, setCategoryFilter] = useState<"All" | CourseCategory>(
     "All"
   );
   const [topicFilter, setTopicFilter] = useState<string | null>(null);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
-  const [activeTrackId, setActiveTrackId] = useState(LEARNING_TRACKS[0].id);
+  const [activeTrackId, setActiveTrackId] = useState("");
 
   const [leadName, setLeadName] = useState("");
   const [leadPhone, setLeadPhone] = useState("");
-  const [leadCourse, setLeadCourse] = useState(COURSES[0].id);
+  const [leadCourse, setLeadCourse] = useState("");
   const [leadError, setLeadError] = useState("");
   const [leadSubmitted, setLeadSubmitted] = useState(false);
+
+  useEffect(() => {
+    if (catalog && !leadCourse) setLeadCourse(catalog.courses[0]?.id ?? "");
+    if (catalog && !activeTrackId) {
+      setActiveTrackId(catalog.tracks[0]?.id ?? "");
+    }
+  }, [catalog, leadCourse, activeTrackId]);
 
   const filteredCourses = COURSES.filter((c) => {
     if (categoryFilter !== "All" && c.category !== categoryFilter) {
@@ -115,7 +140,8 @@ export default function LandingPage() {
   };
 
   const activeTrack =
-    LEARNING_TRACKS.find((t) => t.id === activeTrackId) ?? LEARNING_TRACKS[0];
+    LEARNING_TRACKS.find((t) => t.id === activeTrackId) ??
+    LEARNING_TRACKS[0];
 
   const handleLeadSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -138,8 +164,28 @@ export default function LandingPage() {
     ? LESSONS.filter((l) => l.course_id === selectedCourse.id)
     : [];
   const drawerInstructor = selectedCourse
-    ? PROFILES.find((p) => p.id === selectedCourse.instructor_id)
+    ? INSTRUCTORS.find((p) => p.id === selectedCourse.instructor_id)
     : null;
+
+  if (!catalog) {
+    return (
+      <LandingFrame>
+        <LandingNav />
+        <div className="rounded-panel bg-graphite p-10 sm:p-14 space-y-4">
+          <div className="h-10 w-2/3 rounded-pill bg-white/10 animate-pulse" />
+          <div className="h-6 w-1/2 rounded-pill bg-white/10 animate-pulse" />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-6">
+            {[0, 1, 2].map((i) => (
+              <div
+                key={i}
+                className="h-40 rounded-panel bg-white/10 animate-pulse"
+              />
+            ))}
+          </div>
+        </div>
+      </LandingFrame>
+    );
+  }
 
   return (
     <LandingFrame>

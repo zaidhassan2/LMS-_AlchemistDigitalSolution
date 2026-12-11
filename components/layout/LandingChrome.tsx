@@ -7,7 +7,15 @@ import { Menu, X } from "lucide-react";
 export function LandingFrame({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-ink p-3 md:p-6 overflow-x-clip">
-      <div className="w-full space-y-4">{children}</div>
+      <a
+        href="#landing-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-pill focus:bg-volt focus:px-5 focus:py-2.5 focus:text-[14px] focus:font-semibold focus:text-ink"
+      >
+        Skip to content
+      </a>
+      <div id="landing-content" className="w-full space-y-4">
+        {children}
+      </div>
     </div>
   );
 }

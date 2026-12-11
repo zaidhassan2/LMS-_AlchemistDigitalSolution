@@ -1,5 +1,9 @@
 // Shared display helpers.
 
+export function formatPKR(amount: number): string {
+  return `PKR ${amount.toLocaleString("en-PK")}`;
+}
+
 // Mask a phone number for lists: "+92 300 4189201" -> "0300•••4189"-style.
 export function maskPhone(phone: string): string {
   const digits = phone.replace(/\D/g, "");

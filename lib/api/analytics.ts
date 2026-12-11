@@ -125,3 +125,37 @@ export async function listScheduleEvents(scope: Scope) {
 }
 
 export type { Submission };
+
+export async function getAcademyStats() {
+  await apiDelay(120);
+  const { ACADEMY_STATS } = await import("../mock-data");
+  return ACADEMY_STATS;
+}
+
+// Public marketing catalog for the landing page — no auth required.
+export async function getPublicCatalog() {
+  await apiDelay(200);
+  const { LEARNING_TRACKS, ACADEMY_STATS } = await import("../mock-data");
+  return {
+    courses: [...db.courses],
+    tracks: LEARNING_TRACKS,
+    lessons: db.lessons.map((l) => ({ ...l })),
+    modules: db.modules.map((m) => ({ ...m })),
+    instructors: db.profiles.filter((p) => p.role === "instructor"),
+    stats: ACADEMY_STATS,
+  };
+}
+
+// Presentational chart fixtures (student dashboard). Served through the
+// service layer so pages never import mock-data directly.
+export async function getLessonPerformance() {
+  await apiDelay(120);
+  const { LESSON_PERFORMANCE_DATA } = await import("../mock-data");
+  return LESSON_PERFORMANCE_DATA;
+}
+
+export async function getTimeSpentWeeks() {
+  await apiDelay(120);
+  const { TIME_SPENT_WEEKS } = await import("../mock-data");
+  return TIME_SPENT_WEEKS;
+}

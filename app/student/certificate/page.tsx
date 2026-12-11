@@ -11,30 +11,75 @@ import { CertificatePreview } from "@/components/domain/CertificateAndReceipt";
 import { CertificateScroll } from "@/components/illustrations";
 
 export default function StudentCertificatePage() {
-  const { enrollments, submissions, certificates, pushToast } = useAppStore();
-  const webEnr = enrollments.find((e) => e.id === "enr-hamza-web");
-  const lessonsLeft = Math.max(
-    0,
-    (webEnr?.lessons_total ?? 30) - (webEnr?.lessons_completed ?? 26)
+  const {
+    enrollments,
+    submissions,
+    certificates,
+    assignments,
+    scope,
+    pushToast,
+  } = useAppStore();
+
+  const primaryEnrollment = [...enrollments].sort(
+    (a, b) => b.progress_pct - a.progress_pct
+  )[0];
+  const courseId = primaryEnrollment?.course_id;
+
+  const requiredAssignments = assignments.filter(
+    (a) => a.course_id === courseId && a.required_for_certificate
   );
-  const assignment1Done = submissions.some(
+  const requiredSubs = submissions.filter(
     (s) =>
-      s.assignment_id === "asg-1" &&
-      s.student_id === "prof-hamza" &&
-      s.status !== "not_submitted"
+      s.student_id === scope.userId &&
+      requiredAssignments.some((a) => a.id === s.assignment_id)
   );
-  const assignmentsLeft = assignment1Done ? 0 : 1;
-  const isUnlockedLive = lessonsLeft === 0 && assignmentsLeft === 0;
+  const requiredPassed = requiredSubs.filter(
+    (s) =>
+      s.status === "graded" &&
+      s.score !== undefined &&
+      s.score >=
+        (requiredAssignments.find((a) => a.id === s.assignment_id)
+          ?.pass_mark ?? Infinity)
+  ).length;
+
+  const lessonsLeft = primaryEnrollment
+    ? Math.max(
+        0,
+        primaryEnrollment.lessons_total - primaryEnrollment.lessons_completed
+      )
+    : 0;
+  const assignmentsLeft = Math.max(
+    0,
+    requiredAssignments.length - requiredPassed
+  );
+  const isUnlockedLive =
+    Boolean(primaryEnrollment) && lessonsLeft === 0 && assignmentsLeft === 0;
 
   const livePct = isUnlockedLive
     ? 100
-    : Math.min(96, Math.max(86, webEnr?.progress_pct ?? 86));
+    : Math.min(96, Math.max(60, primaryEnrollment?.progress_pct ?? 60));
 
   const [viewMode, setViewMode] = useState<"live" | "sample">(
     isUnlockedLive ? "sample" : "live"
   );
 
   const sampleCert = certificates[0];
+  const myCert = certificates.find((c) => c.student_id === scope.userId);
+
+  const checklist = [
+    {
+      done: true,
+      label: "Fee instalments verified",
+    },
+    {
+      done: lessonsLeft === 0,
+      label: `Lessons ${primaryEnrollment?.lessons_completed ?? 0}/${primaryEnrollment?.lessons_total ?? 0} completed`,
+    },
+    {
+      done: assignmentsLeft === 0,
+      label: `Required assignments passed ${requiredPassed}/${requiredAssignments.length}`,
+    },
+  ];
 
   return (
     <AppShell role="student" title="Certificate">
@@ -43,7 +88,10 @@ export default function StudentCertificatePage() {
           value={viewMode}
           onChange={setViewMode}
           options={[
-            { value: "live", label: "My Progress (Web Dev B-04)" },
+            {
+              value: "live",
+              label: `My Progress (${primaryEnrollment ? "enrolled course" : "no enrolment"})`,
+            },
             { value: "sample", label: "Unlocked Preview (FGL-2026-0418)" },
           ]}
         />
@@ -58,7 +106,11 @@ export default function StudentCertificatePage() {
                 size={136}
                 strokeWidth={11}
                 label="Certificate readiness"
-                sublabel="Web Dev — Batch 04"
+                sublabel={
+                  primaryEnrollment
+                    ? `Progress ${primaryEnrollment.progress_pct}%`
+                    : "Not enrolled"
+                }
               />
             </div>
 
@@ -68,41 +120,36 @@ export default function StudentCertificatePage() {
                   Almost ready for graduation
                 </h2>
                 <p className="text-[15px] text-text mt-1">
-                  {lessonsLeft} lessons and {assignmentsLeft} assignment left
-                  before Forgeline issues your verified certificate.
+                  {lessonsLeft} lessons and {assignmentsLeft} required
+                  assignment{assignmentsLeft === 1 ? "" : "s"} left before
+                  Forgeline issues your verified certificate.
                 </p>
               </div>
 
               <div className="space-y-2.5">
-                <div className="flex items-center gap-3 rounded-row bg-mint-bg px-4 py-3 text-[14px] font-semibold text-ink">
-                  <CheckCircle2
-                    size={18}
-                    strokeWidth={2}
-                    className="text-mint shrink-0"
-                  />
-                  <span>Fee instalments verified (Receipt FGL-R-1182)</span>
-                </div>
-                <div className="flex items-center gap-3 rounded-row bg-butter-bg px-4 py-3 text-[14px] font-semibold text-ink">
-                  <Clock
-                    size={18}
-                    strokeWidth={2}
-                    className="text-ink shrink-0"
-                  />
-                  <span>
-                    Complete remaining {lessonsLeft} recorded lessons in Course
-                    Player
-                  </span>
-                </div>
-                <div className="flex items-center gap-3 rounded-row bg-electric-50 px-4 py-3 text-[14px] font-semibold text-ink">
-                  <Clock
-                    size={18}
-                    strokeWidth={2}
-                    className="text-electric shrink-0"
-                  />
-                  <span>
-                    Submit Express Student Attendance API assignment
-                  </span>
-                </div>
+                {checklist.map((item) => (
+                  <div
+                    key={item.label}
+                    className={`flex items-center gap-3 rounded-row px-4 py-3 text-[14px] font-semibold ${
+                      item.done ? "bg-mint-bg text-ink" : "bg-butter-bg text-ink"
+                    }`}
+                  >
+                    {item.done ? (
+                      <CheckCircle2
+                        size={18}
+                        strokeWidth={2}
+                        className="text-mint shrink-0"
+                      />
+                    ) : (
+                      <Clock
+                        size={18}
+                        strokeWidth={2}
+                        className="text-ink shrink-0"
+                      />
+                    )}
+                    <span>{item.label}</span>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
@@ -111,7 +158,9 @@ export default function StudentCertificatePage() {
         <div className="space-y-4">
           <CertificatePreview
             certificate={
-              isUnlockedLive
+              isUnlockedLive && myCert
+                ? myCert
+                : isUnlockedLive
                 ? {
                     ...sampleCert,
                     student_name: "Hamza Rauf",

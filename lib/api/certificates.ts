@@ -37,6 +37,13 @@ export async function listCertificates(scope: Scope): Promise<Certificate[]> {
   return db.certificates.map((c) => ({ ...c }));
 }
 
+// Public directory used by the verify widget sample chips — exposes ONLY the
+// certificate code, nothing else.
+export async function listPublicCertificateCodes(): Promise<string[]> {
+  await apiDelay(120);
+  return db.certificates.map((c) => c.certificate_code);
+}
+
 // Public verification — no scope, intentionally exposes only safe fields.
 export async function verifyCertificate(code: string): Promise<Certificate | null> {
   await apiDelay(250);

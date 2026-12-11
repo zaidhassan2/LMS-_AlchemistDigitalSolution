@@ -5,8 +5,7 @@ import Link from "next/link";
 import { FileText, MessageSquare, Plus, UserPlus } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAppStore } from "@/lib/store";
-import { formatPKR } from "@/lib/mock-data";
-import { maskPhone } from "@/lib/utils";
+import { formatPKR, maskPhone } from "@/lib/utils";
 import { PaymentStatus, Profile } from "@/lib/types";
 import {
   registerStudentSchema,

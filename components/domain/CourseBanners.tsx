@@ -4,7 +4,6 @@ import React from "react";
 import Link from "next/link";
 import { Play, Users } from "lucide-react";
 import { Course, CourseIllustration } from "@/lib/types";
-import { formatPKR } from "@/lib/mock-data";
 import {
   ArrowCircle as ActionArrowCircle,
 } from "@/components/ui/Button";
@@ -16,6 +15,7 @@ import {
   IsoShield,
   RetroDeskScene,
 } from "@/components/illustrations";
+import { formatPKR } from "@/lib/utils";
 
 export function CourseIllustrationSlot({
   kind,

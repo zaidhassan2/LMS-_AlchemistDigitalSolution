@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import { Plus } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAppStore } from "@/lib/store";
-import { formatPKR } from "@/lib/mock-data";
 import { Payment } from "@/lib/types";
 import { Widget } from "@/components/data/Widget";
 import { Column, DataTable } from "@/components/data/DataTable";
@@ -15,6 +14,7 @@ import { Modal } from "@/components/ui/Overlays";
 import { AdminRecentMessagesWidget } from "@/components/domain/AdminRightWidget";
 import { recordPaymentSchema } from "@/lib/validation/schemas";
 import { Can } from "@/components/ui/Can";
+import { formatPKR } from "@/lib/utils";
 
 export default function AdminFeesPage() {
   const {

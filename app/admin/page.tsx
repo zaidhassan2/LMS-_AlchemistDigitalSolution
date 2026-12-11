@@ -1,15 +1,16 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAppStore } from "@/lib/store";
-import { ACADEMY_STATS, formatPKR } from "@/lib/mock-data";
+import * as analyticsApi from "@/lib/api/analytics";
 import { StatRow, StatWidget, Widget } from "@/components/data/Widget";
 import { Donut } from "@/components/data/Charts";
 import { ProgressBar } from "@/components/data/Progress";
 import { StatusPill } from "@/components/ui/Badges";
 import { AdminRecentMessagesWidget } from "@/components/domain/AdminRightWidget";
+import { formatPKR } from "@/lib/utils";
 
 export default function AdminDashboardPage() {
   const router = useRouter();
@@ -22,6 +23,15 @@ export default function AdminDashboardPage() {
     pendingDuesTotal,
     searchQuery,
   } = useAppStore();
+
+  const [academyStats, setAcademyStats] = useState({
+    activeStudents: 0,
+    avgBatchCompletion: 0,
+    activeBatchesCount: 0,
+  });
+  useEffect(() => {
+    analyticsApi.getAcademyStats().then(setAcademyStats).catch(() => {});
+  }, []);
 
   const publishedCount = courses.filter((c) => c.status === "Published").length;
 
@@ -61,8 +71,8 @@ export default function AdminDashboardPage() {
       <StatRow>
         <StatWidget
           label="Active students"
-          value={ACADEMY_STATS.activeStudents}
-          meta={`${ACADEMY_STATS.activeBatchesCount} active batches`}
+          value={academyStats.activeStudents}
+          meta={`${academyStats.activeBatchesCount} active batches`}
         />
         <StatWidget
           label="Published courses"
@@ -72,7 +82,7 @@ export default function AdminDashboardPage() {
         />
         <StatWidget
           label="Avg batch completion"
-          value={`${ACADEMY_STATS.avgBatchCompletion}%`}
+          value={`${academyStats.avgBatchCompletion}%`}
           meta="+6% this quarter"
         />
         <StatWidget

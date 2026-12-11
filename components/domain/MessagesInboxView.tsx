@@ -15,6 +15,7 @@ export function MessagesInboxView({ role }: { role: Role }) {
     messages,
     announcements,
     batches,
+    enrollments,
     currentProfile,
     sendMessage,
     markAnnouncementRead,
@@ -24,9 +25,37 @@ export function MessagesInboxView({ role }: { role: Role }) {
 
   const [tab, setTab] = useState<"direct" | "announcements">("direct");
 
-  // Build 1-on-1 threads visible to current role
+  // Build 1-on-1 threads visible to current role. Peers are limited to users
+  // the current user can actually reach: existing thread participants,
+  // batchmates/instructors of their batches, and the admin desk.
   const dmMessages = messages.filter((m) => !m.batch_id);
-  const peers = profiles.filter((p) => p.id !== currentProfile.id);
+
+  const reachableIds = new Set<string>();
+  dmMessages.forEach((m) => {
+    if (m.sender_id === currentProfile.id && m.recipient_id) {
+      reachableIds.add(m.recipient_id);
+    }
+    if (m.recipient_id === currentProfile.id) {
+      reachableIds.add(m.sender_id);
+    }
+  });
+  enrollments.forEach((e) => {
+    if (e.student_id !== currentProfile.id) reachableIds.add(e.student_id);
+  });
+  const myBatchIds = new Set([
+    ...enrollments.map((e) => e.batch_id),
+    ...(role === "instructor" ? batches.map((b) => b.id) : []),
+  ]);
+  batches
+    .filter((b) => myBatchIds.has(b.id))
+    .forEach((b) => reachableIds.add(b.instructor_id));
+  profiles
+    .filter((p) => p.role === "admin")
+    .forEach((p) => reachableIds.add(p.id));
+
+  const peers = profiles.filter(
+    (p) => p.id !== currentProfile.id && reachableIds.has(p.id)
+  );
 
   const conversations: InboxConversation[] = peers
     .filter((p) =>

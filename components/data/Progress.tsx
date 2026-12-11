@@ -85,11 +85,13 @@ export function ProgressBar({
   tone = "electric",
   trackTone = "electric-50",
   height = "h-2",
+  ariaLabel,
 }: {
   value: number;
   tone?: "electric" | "mint" | "volt" | "rose";
   trackTone?: "electric-50" | "canvas";
   height?: string;
+  ariaLabel?: string;
 }) {
   const clamped = Math.max(0, Math.min(100, value));
   const fillCls =
@@ -106,6 +108,7 @@ export function ProgressBar({
     <div
       className={`w-full rounded-pill overflow-hidden ${trackCls} ${height}`}
       role="progressbar"
+      aria-label={ariaLabel}
       aria-valuenow={clamped}
       aria-valuemin={0}
       aria-valuemax={100}

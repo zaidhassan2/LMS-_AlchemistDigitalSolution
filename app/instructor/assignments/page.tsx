@@ -19,7 +19,9 @@ export default function InstructorAssignmentsPage() {
   const [moduleFilter, setModuleFilter] = useState("all");
 
   const moduleOptions = useMemo(() => {
-    const ids = [...new Set(assignments.map((a) => a.module_id).filter(Boolean))] as string[];
+    const ids = Array.from(
+      new Set(assignments.map((a) => a.module_id).filter(Boolean))
+    ) as string[];
     return modules.filter((m) => ids.includes(m.id));
   }, [assignments, modules]);
 
@@ -63,7 +65,6 @@ export default function InstructorAssignmentsPage() {
         <span className="inline-flex items-center gap-1.5 text-[14px] text-text">
           <CalendarClock size={14} strokeWidth={1.75} />
           {a.due_date}
-          {a.due_at ? ` · ${a.due_at}` : ""}
         </span>
       ),
     },

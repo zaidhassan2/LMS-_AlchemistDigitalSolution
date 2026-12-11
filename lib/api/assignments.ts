@@ -41,7 +41,7 @@ export async function createAssignment(
   }
   const course = db.courses.find((c) => c.id === input.course_id);
   if (!course) throw new Error("Course not found.");
-  const module = db.modules.find((m) => m.id === input.module_id);
+  const courseModule = db.modules.find((m) => m.id === input.module_id);
   const batch =
     db.batches.find(
       (b) => b.course_id === input.course_id && b.instructor_id === scope.userId
@@ -54,7 +54,7 @@ export async function createAssignment(
     module_id: input.module_id,
     kind: input.kind,
     title: input.title,
-    module_name: module?.title ?? "General",
+    module_name: courseModule?.title ?? "General",
     instructions: input.instructions,
     due_date: new Date(input.deadline).toLocaleDateString("en-GB", {
       day: "2-digit",
