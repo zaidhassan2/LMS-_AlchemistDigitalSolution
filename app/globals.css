@@ -1,0 +1,98 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --electric: #2F5BFF;
+  --volt: #FFE11A;
+  --ink: #0E0E10;
+  --graphite: #1C1C22;
+  --canvas: #F3F4F7;
+  --surface: #FFFFFF;
+  --electric-50: #E8EEFF;
+  --sky: #63CFF2;
+  --line: #ECEDF1;
+  --text: #3A3E47;
+  --muted: #7D828C;
+  --mint-bg: #E4F6E9;
+  --mint: #1F9D55;
+  --butter-bg: #FFF4C2;
+  --butter: #C99A00;
+  --rose-bg: #FDE7EA;
+  --rose: #E0435E;
+  --lilac-bg: #ECEBFF;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-size: 16px;
+}
+
+body {
+  background-color: var(--canvas);
+  color: var(--text);
+  font-family: var(--font-jakarta), sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+/* Focus rings: 2px --electric outline, 2px offset; on electric surfaces use --volt */
+:focus-visible {
+  outline: 2px solid var(--electric);
+  outline-offset: 2px;
+}
+
+.bg-electric :focus-visible,
+[data-surface="electric"] :focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+
+.bg-ink :focus-visible,
+.bg-graphite :focus-visible,
+[data-surface="dark"] :focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+
+/* Custom scrollbar subtle */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
