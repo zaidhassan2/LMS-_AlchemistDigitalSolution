@@ -3,6 +3,7 @@ import type { AuthedRequest } from "../middleware/auth";
 import { parseBody, parseParams } from "../middleware/auth";
 import {
   listBatches, createBatch, listBatchRoster, assignStudentToBatch, removeStudentFromBatch,
+  listEnrollments, listScheduleEvents,
 } from "../services/batches";
 import { newBatchSchema, assignRosterSchema, rosterParams } from "../validation/schemas";
 
@@ -31,4 +32,12 @@ export async function removeFromRoster(req: AuthedRequest, res: Response) {
   const { batchId, studentId } = parseParams(rosterParams, req.params);
   await removeStudentFromBatch(req.db, batchId, studentId);
   res.json({ data: { ok: true }, error: null });
+}
+
+export async function enrollments(req: AuthedRequest, res: Response) {
+  res.json({ data: await listEnrollments(req.db), error: null });
+}
+
+export async function schedule(req: AuthedRequest, res: Response) {
+  res.json({ data: await listScheduleEvents(req.db), error: null });
 }

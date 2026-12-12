@@ -21,6 +21,10 @@ function initials(name: string): string {
 const AVATAR_COLORS = ["#2F5BFF", "#E0435E", "#C99A00", "#1F9D55", "#63CFF2"];
 
 export async function listStudents(scope: Scope): Promise<Profile[]> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: Profile[] }>("/students");
+    return res.data;
+  }
   await apiDelay();
   if (scope.role === "student") {
     return db.profiles.filter((p) => p.id === scope.userId);
@@ -45,6 +49,10 @@ export async function listStudents(scope: Scope): Promise<Profile[]> {
 }
 
 export async function listAllProfiles(scope: Scope): Promise<Profile[]> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: Profile[] }>("/profiles");
+    return res.data;
+  }
   await apiDelay();
   if (scope.role === "student") return db.profiles.filter((p) => p.id === scope.userId);
   if (scope.role === "instructor") {
@@ -61,6 +69,13 @@ export async function updateProfile(
   scope: Scope,
   input: { full_name: string; phone: string; city?: string }
 ): Promise<Profile> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: Profile }>("/profile", {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+    return res.data;
+  }
   await apiDelay(300);
   const profile = db.profiles.find((p) => p.id === scope.userId);
   if (!profile) throw new Error("Profile not found.");

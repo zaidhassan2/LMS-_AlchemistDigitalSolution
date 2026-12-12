@@ -1,10 +1,15 @@
-import { apiDelay } from "./client";
+import { apiDelay, apiFetch } from "./client";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { db } from "./mock-db";
 import { Scope, instructorScope } from "./scope";
 import { Batch, Enrollment, Profile } from "@/lib/types";
 import { NewBatchInput } from "@/lib/validation/schemas";
 
 export async function listBatches(scope: Scope): Promise<Batch[]> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: Batch[] }>("/batches");
+    return res.data;
+  }
   await apiDelay();
   if (scope.role === "admin") return [...db.batches];
   if (scope.role === "instructor") {
@@ -21,6 +26,13 @@ export async function createBatch(
   scope: Scope,
   input: NewBatchInput
 ): Promise<Batch> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: Batch }>("/batches", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+    return res.data;
+  }
   await apiDelay(450);
   if (scope.role !== "admin") throw new Error("Forbidden");
   const batch: Batch = {
@@ -44,6 +56,12 @@ export async function listBatchRoster(
   scope: Scope,
   batchId: string
 ): Promise<{ enrollment: Enrollment; profile: Profile }[]> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: { enrollment: Enrollment; profile: Profile }[] }>(
+      `/batches/${batchId}/roster`
+    );
+    return res.data;
+  }
   await apiDelay();
   const rows = db.enrollments
     .filter((e) => e.batch_id === batchId)
@@ -67,6 +85,13 @@ export async function assignStudentToBatch(
   batchId: string,
   studentId: string
 ): Promise<void> {
+  if (isSupabaseConfigured()) {
+    await apiFetch(`/batches/${batchId}/roster`, {
+      method: "POST",
+      body: JSON.stringify({ student_id: studentId }),
+    });
+    return;
+  }
   await apiDelay(350);
   if (scope.role !== "admin") throw new Error("Forbidden");
   const batch = db.batches.find((b) => b.id === batchId);
@@ -114,6 +139,10 @@ export async function removeStudentFromBatch(
   batchId: string,
   studentId: string
 ): Promise<void> {
+  if (isSupabaseConfigured()) {
+    await apiFetch(`/batches/${batchId}/roster/${studentId}`, { method: "DELETE" });
+    return;
+  }
   await apiDelay(350);
   if (scope.role !== "admin") throw new Error("Forbidden");
   const batch = db.batches.find((b) => b.id === batchId);

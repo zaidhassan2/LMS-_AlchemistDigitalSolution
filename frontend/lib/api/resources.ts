@@ -1,4 +1,5 @@
-import { apiDelay } from "./client";
+import { apiDelay, apiFetch } from "./client";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { db } from "./mock-db";
 import { Scope } from "./scope";
 import { LessonResource } from "@/lib/types";
@@ -22,6 +23,7 @@ export type ResourceInput = {
   label: string;
   file_type: LessonResource["file_type"];
   size: string;
+  file?: File;
 };
 
 export async function attachResource(
@@ -29,6 +31,17 @@ export async function attachResource(
   lessonId: string,
   input: ResourceInput
 ): Promise<LessonResource> {
+  if (isSupabaseConfigured()) {
+    if (!input.file) throw new Error("A file is required to attach a resource.");
+    const fd = new FormData();
+    fd.append("file", input.file);
+    fd.append("label", input.label);
+    const res = await apiFetch<{ data: LessonResource }>(
+      `/lessons/${lessonId}/resources`,
+      { method: "POST", body: fd }
+    );
+    return res.data;
+  }
   await apiDelay(350);
   const lesson = assertCanEditLesson(scope, lessonId);
   const resource: LessonResource = {
@@ -46,7 +59,23 @@ export async function removeResource(
   lessonId: string,
   resourceId: string
 ): Promise<void> {
+  if (isSupabaseConfigured()) {
+    await apiFetch(`/lessons/${lessonId}/resources/${resourceId}`, { method: "DELETE" });
+    return;
+  }
   await apiDelay(250);
   const lesson = assertCanEditLesson(scope, lessonId);
   lesson.resources = lesson.resources.filter((r) => r.id !== resourceId);
+}
+
+// Signed URL for a lesson resource download (real mode only).
+export async function resourceFileUrl(
+  scope: Scope,
+  lessonId: string,
+  resourceId: string
+): Promise<string> {
+  const res = await apiFetch<{ data: { url: string } }>(
+    `/lessons/${lessonId}/resources/${resourceId}/url`
+  );
+  return res.data.url;
 }

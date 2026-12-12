@@ -20,6 +20,8 @@ import {
   X,
 } from "lucide-react";
 import { useAppStore } from "@/lib/store";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
+import * as coursesApi from "@/lib/api/courses";
 import { Lesson, LessonResource, LessonType, Course } from "@/lib/types";
 import { Widget } from "@/components/data/Widget";
 import { Button } from "@/components/ui/Button";
@@ -80,6 +82,8 @@ export function CourseBuilderView({
     removeResource,
     createCourse,
     updateCourse,
+    scope,
+    refresh,
   } = useAppStore();
 
   const [selectedCourseId, setSelectedCourseId] = useState(
@@ -265,6 +269,7 @@ export function CourseBuilderView({
           label: resourceFile.name,
           file_type: fileTypeFromName(resourceFile.name),
           size: formatBytes(resourceFile.size),
+          file: resourceFile,
         });
       }
     } else {
@@ -320,6 +325,7 @@ export function CourseBuilderView({
         label: pending.resourceFile.name,
         file_type: fileTypeFromName(pending.resourceFile.name),
         size: formatBytes(pending.resourceFile.size),
+        file: pending.resourceFile,
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -388,7 +394,48 @@ export function CourseBuilderView({
     setCourseFormError("");
     setCourseSubmitting(true);
 
-    const thumb = courseThumbPreview || courseForm.thumbnail_url || undefined;
+    const thumb = courseThumbFile
+      ? undefined
+      : courseThumbPreview || courseForm.thumbnail_url || undefined;
+    if (isSupabaseConfigured()) {
+      void (async () => {
+        try {
+          if (courseModalMode === "create") {
+            const created = await coursesApi.createCourse(scope, {
+              title: courseForm.title.trim(),
+              category: courseForm.category,
+              description: courseForm.description.trim() || "Course description coming soon.",
+              duration_label: courseForm.duration_label.trim() || "12 weeks",
+              fee_pkr: fee,
+              instalments_count: inst,
+              thumbnail_url: thumb,
+            });
+            if (courseThumbFile) {
+              await coursesApi.uploadCourseThumbnail(scope, created.id, courseThumbFile);
+            }
+          } else {
+            await coursesApi.updateCourse(scope, activeCourse.id, {
+              title: courseForm.title.trim(),
+              description: courseForm.description.trim(),
+              duration_label: courseForm.duration_label.trim(),
+              fee_pkr: fee,
+              instalments_count: inst,
+              thumbnail_url: thumb,
+            });
+            if (courseThumbFile) {
+              await coursesApi.uploadCourseThumbnail(scope, activeCourse.id, courseThumbFile);
+            }
+          }
+          await refresh();
+        } catch (e) {
+          setCourseFormError(e instanceof Error ? e.message : "Could not save course.");
+        } finally {
+          setCourseSubmitting(false);
+          setCourseModalMode(null);
+        }
+      })();
+      return;
+    }
     if (courseModalMode === "create") {
       createCourse({
         title: courseForm.title.trim(),

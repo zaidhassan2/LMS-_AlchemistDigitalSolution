@@ -1,10 +1,15 @@
-import { apiDelay } from "./client";
+import { apiDelay, apiFetch } from "./client";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { db } from "./mock-db";
 import { Scope, instructorScope, studentScope } from "./scope";
 import { Assignment, QuizQuestion } from "@/lib/types";
 import { AssignmentFormInput } from "@/lib/validation/lessons";
 
 export async function listAssignments(scope: Scope): Promise<Assignment[]> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: Assignment[] }>("/assignments");
+    return res.data;
+  }
   await apiDelay(120);
   let items = [...db.assignments];
   if (scope.role === "student") {
@@ -24,6 +29,12 @@ export async function listAssignments(scope: Scope): Promise<Assignment[]> {
 export async function listQuizQuestions(
   assignmentId: string
 ): Promise<QuizQuestion[]> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{
+      data: { id: string; question: string; options: string[]; correct_index?: number; marks: number }[];
+    }>(`/assignments/${assignmentId}/questions`);
+    return res.data.map((q) => ({ ...q, correct_index: q.correct_index ?? -1 }));
+  }
   await apiDelay(120);
   return (db.quizQuestions[assignmentId] ?? []).map((q) => ({
     ...q,
@@ -35,6 +46,13 @@ export async function createAssignment(
   scope: Scope,
   input: AssignmentFormInput
 ): Promise<Assignment> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: Assignment }>("/assignments", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+    return res.data;
+  }
   await apiDelay(450);
   if (scope.role !== "admin" && scope.role !== "instructor") {
     throw new Error("Forbidden");
@@ -85,6 +103,10 @@ export async function deleteAssignment(
   scope: Scope,
   assignmentId: string
 ): Promise<void> {
+  if (isSupabaseConfigured()) {
+    await apiFetch(`/assignments/${assignmentId}`, { method: "DELETE" });
+    return;
+  }
   await apiDelay(300);
   if (scope.role !== "admin" && scope.role !== "instructor") {
     throw new Error("Forbidden");

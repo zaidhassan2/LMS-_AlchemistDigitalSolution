@@ -77,7 +77,7 @@ async function assertLessonEditable(db: Db, role: Role, userId: string, lessonId
   return lesson;
 }
 
-async function resourcesFor(db: Db, lessonIds: string[]): Promise<Map<string, ResourceDTO[]>> {
+export async function resourcesFor(db: Db, lessonIds: string[]): Promise<Map<string, ResourceDTO[]>> {
   const map = new Map<string, ResourceDTO[]>();
   if (!lessonIds.length) return map;
   const { data } = await db.from("lesson_resources").select("*").in("lesson_id", lessonIds);
@@ -95,7 +95,7 @@ async function resourcesFor(db: Db, lessonIds: string[]): Promise<Map<string, Re
   return map;
 }
 
-function toLessonDTO(r: Record<string, unknown>, resources: ResourceDTO[] = []): LessonDTO {
+export function toLessonDTO(r: Record<string, unknown>, resources: ResourceDTO[] = []): LessonDTO {
   return {
     id: r.id as string,
     module_id: r.module_id as string,

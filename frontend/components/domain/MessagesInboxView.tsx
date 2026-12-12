@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Megaphone } from "lucide-react";
 import { useAppStore } from "@/lib/store";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { Role } from "@/lib/types";
 import { Widget } from "@/components/data/Widget";
 import { Tabs } from "@/components/ui/Tabs";
@@ -12,6 +13,7 @@ import { ChatThread, InboxConversation, InboxList } from "@/components/domain/Me
 export function MessagesInboxView({ role }: { role: Role }) {
   const {
     profiles,
+    messagePeers,
     messages,
     announcements,
     batches,
@@ -53,9 +55,13 @@ export function MessagesInboxView({ role }: { role: Role }) {
     .filter((p) => p.role === "admin")
     .forEach((p) => reachableIds.add(p.id));
 
-  const peers = profiles.filter(
-    (p) => p.id !== currentProfile.id && reachableIds.has(p.id)
-  );
+  // Peers come from the API (/message-peers) in production — it applies the
+  // same can-message rules server-side. Mock mode keeps the derived list.
+  const peers = isSupabaseConfigured()
+    ? messagePeers
+    : profiles.filter(
+        (p) => p.id !== currentProfile.id && reachableIds.has(p.id)
+      );
 
   const conversations: InboxConversation[] = peers
     .filter((p) =>

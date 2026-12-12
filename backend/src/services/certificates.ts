@@ -153,14 +153,29 @@ export async function verifyPublicCertificate(rawId: string) {
   if (error) throw new HttpError(500, "Verification failed.");
   const row = Array.isArray(data) ? data[0] : data;
   if (!row) throw new HttpError(404, "Certificate not found.");
+  // Resolve instructor name for display (still public-safe fields only).
+  let instructorName = "";
+  const { data: certRow } = await serviceClient.from("certificates")
+    .select("batch_id").eq("certificate_id", row.certificate_id as string).maybeSingle();
+  if (certRow?.batch_id) {
+    const { data: batch } = await serviceClient.from("batches")
+      .select("instructor_id").eq("id", certRow.batch_id as string).maybeSingle();
+    if (batch?.instructor_id) {
+      const { data: prof } = await serviceClient.from("profiles")
+        .select("full_name").eq("id", batch.instructor_id as string).maybeSingle();
+      instructorName = prof?.full_name ?? "";
+    }
+  }
   return {
     certificate_id: row.certificate_id,
+    certificate_code: row.certificate_id,
     student_name: row.student_name,
     course_title: row.course_title,
     batch_name: row.batch_name,
     issue_date: displayDate(row.issue_date as string),
     grade: row.grade,
     status: row.status,
+    instructor_name: instructorName,
   };
 }
 

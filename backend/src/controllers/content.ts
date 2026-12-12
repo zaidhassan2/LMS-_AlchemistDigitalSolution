@@ -193,3 +193,8 @@ export async function completeLesson(req: AuthedRequest, res: Response) {
   const { lessonId } = parseParams(lessonIdParams, req.params);
   ok(res, await svc.markLessonComplete(req.db, req.userId, lessonId));
 }
+
+export async function publicCatalog(_req: AuthedRequest, res: Response) {
+  const { getPublicCatalog } = await import("../services/publicCatalog");
+  res.json({ data: await getPublicCatalog(), error: null });
+}

@@ -8,6 +8,7 @@ type Db = SupabaseClient;
 export interface ConversationDTO {
   id: string;
   kind: "direct" | "batch";
+  batch_id?: string;
   other_user_id?: string;
   other_name?: string;
   other_role?: string;
@@ -22,6 +23,7 @@ export interface MessageDTO {
   sender_id: string;
   sender_name?: string;
   recipient_id?: string;
+  batch_id?: string;
   body: string;
   sent_at: string;
   is_unread: boolean;
@@ -129,6 +131,7 @@ export async function getConversation(db: Db, userId: string, conversationId: st
   return {
     id: conversationId,
     kind: conv?.kind ?? "direct",
+    batch_id: (conv?.batch_id as string) ?? undefined,
     other_user_id: other?.user_id,
     other_name: otherName,
     other_role: otherRole,
@@ -161,9 +164,14 @@ export async function listMessages(db: Db, userId: string, conversationId: strin
     ? await db.from("profiles").select("id, full_name").in("id", senderIds)
     : { data: [] };
   const names = new Map((profs ?? []).map((p) => [p.id, p.full_name as string]));
-  const { data: me } = await db.from("conversation_participants").select("last_read_at")
-    .eq("conversation_id", conversationId).eq("user_id", userId).maybeSingle();
+  const [{ data: me }, { data: conv }, { data: parts }] = await Promise.all([
+    db.from("conversation_participants").select("last_read_at")
+      .eq("conversation_id", conversationId).eq("user_id", userId).maybeSingle(),
+    db.from("conversations").select("kind, batch_id").eq("id", conversationId).maybeSingle(),
+    db.from("conversation_participants").select("user_id").eq("conversation_id", conversationId),
+  ]);
   const lastRead = me?.last_read_at ?? "1970-01-01";
+  const otherId = (parts ?? []).find((p) => p.user_id !== userId)?.user_id;
   return {
     messages: rows.map((m) => ({
       id: m.id,
@@ -171,6 +179,8 @@ export async function listMessages(db: Db, userId: string, conversationId: strin
       thread_id: m.conversation_id,
       sender_id: m.sender_id,
       sender_name: names.get(m.sender_id),
+      recipient_id: conv?.kind === "direct" ? otherId : undefined,
+      batch_id: (conv?.batch_id as string) ?? undefined,
       body: m.body,
       sent_at: displayDate(m.created_at as string),
       is_unread: m.sender_id !== userId && (m.created_at as string) > lastRead,
@@ -211,4 +221,24 @@ export async function unreadMessageCount(db: Db, userId: string): Promise<number
     total += count ?? 0;
   }
   return total;
+}
+
+// Profiles the caller is allowed to start a conversation with — same rules
+// as canMessage, evaluated per candidate.
+export async function listMessagePeers(db: Db, role: Role, userId: string) {
+  let q = db.from("profiles").select("*").neq("id", userId);
+  if (role === "student") q = q.in("role", ["instructor", "admin"]);
+  else if (role === "instructor") q = q.in("role", ["student", "admin"]);
+  const { data: candidates, error } = await q;
+  if (error) throw error;
+
+  const { toProfileDTO } = await import("./students");
+  const out = [];
+  for (const p of candidates ?? []) {
+    try {
+      await canMessage(db, role, userId, p.id as string);
+      out.push(toProfileDTO(p));
+    } catch { /* not messageable */ }
+  }
+  return out;
 }

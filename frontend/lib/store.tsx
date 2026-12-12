@@ -23,7 +23,7 @@ import {
 } from "./types";
 import { Session } from "./auth/session";
 import { Scope } from "./api/scope";
-import { registerToastHandler } from "./api/client";
+import { apiFetch as apiFetchClient, registerToastHandler } from "./api/client";
 import * as authApi from "./api/auth";
 import * as studentsApi from "./api/students";
 import * as batchesApi from "./api/batches";
@@ -41,6 +41,7 @@ import * as analyticsApi from "./api/analytics";
 import * as resourcesApi from "./api/resources";
 import * as attendanceApi from "./api/attendance";
 import { db } from "./api/mock-db";
+import { isSupabaseConfigured } from "./supabase/client";
 import { NewBatchInput, RegisterStudentInput } from "./validation/schemas";
 import { LessonFormInput } from "./validation/lessons";
 import { AnnouncementFormInput } from "./api/announcements";
@@ -97,6 +98,7 @@ type AppContextValue = {
       github_url?: string;
       file_name?: string;
       answers?: Record<string, number>;
+      file?: File;
     }
   ) => void;
   gradeSubmission: (submissionId: string, score: number, feedback: string) => void;
@@ -143,7 +145,12 @@ type AppContextValue = {
   reorderModule: (moduleId: string, direction: "up" | "down") => void;
   attachResource: (
     lessonId: string,
-    input: { label: string; file_type: "PDF" | "DOCX" | "ZIP" | "PPTX"; size: string }
+    input: {
+      label: string;
+      file_type: "PDF" | "DOCX" | "ZIP" | "PPTX";
+      size: string;
+      file?: File;
+    }
   ) => void;
   removeResource: (lessonId: string, resourceId: string) => void;
   createBatch: (payload: NewBatchInput) => void;
@@ -286,6 +293,67 @@ export function AppProvider({
       }
     }
     setQuizQuestions(quizMap);
+
+    // Bell dropdown: derive items from real unread data (announcements,
+    // direct messages, grading queue, fee dues) instead of static fixtures.
+    if (isSupabaseConfigured()) {
+      const s = scopeRef.current;
+      const items: NotificationItem[] = [];
+      const annHref =
+        s.role === "admin"
+          ? "/admin/announcements"
+          : s.role === "instructor"
+          ? "/instructor/announcements"
+          : "/student";
+      for (const a of anns.filter((x) => !x.is_read).slice(0, 5)) {
+        items.push({
+          id: `ann-${a.id}`,
+          role: s.role,
+          title: `New announcement: ${a.title}`,
+          time: a.created_at,
+          unread: true,
+          href: annHref,
+        });
+      }
+      const senderName = (id: string) =>
+        p.find((x) => x.id === id)?.full_name ?? "Someone";
+      const seenSenders = new Set<string>();
+      for (const m of msgs
+        .filter((x) => !x.batch_id && x.is_unread && x.sender_id !== s.userId)
+        .slice(0, 5)) {
+        if (seenSenders.has(m.sender_id)) continue;
+        seenSenders.add(m.sender_id);
+        items.push({
+          id: `msg-${m.id}`,
+          role: s.role,
+          title: `New message from ${senderName(m.sender_id)}`,
+          time: m.sent_at,
+          unread: true,
+          href: `${s.role === "student" ? "/student" : s.role === "instructor" ? "/instructor" : "/admin"}/messages`,
+        });
+      }
+      if ((s.role === "admin" || s.role === "instructor") && subs.some((x) => x.status === "submitted")) {
+        items.push({
+          id: "grade-queue",
+          role: s.role,
+          title: `${subs.filter((x) => x.status === "submitted").length} submission(s) waiting for grading`,
+          time: "Now",
+          unread: true,
+          href: s.role === "admin" ? "/admin" : "/instructor/grading",
+        });
+      }
+      if (pays.some((x) => x.due_pkr > 0)) {
+        items.push({
+          id: "fee-dues",
+          role: s.role,
+          title: "You have pending fee dues",
+          time: "Now",
+          unread: true,
+          href: s.role === "admin" ? "/admin/fees" : "/student",
+        });
+      }
+      setNotifications(items);
+    }
   };
 
   const [toGradeCount, setToGradeCount] = useState(0);
@@ -356,6 +424,9 @@ export function AppProvider({
   ) => {
     fn()
       .then(() => refresh())
+      .then(() => {
+        if (toast) pushToast(toast.title, toast.tone);
+      })
       .catch((err) => {
         pushToast(
           err instanceof Error && err.message
@@ -364,7 +435,6 @@ export function AppProvider({
           "rose"
         );
       });
-    if (toast) pushToast(toast.title, toast.tone);
   };
 
   const markLessonComplete = (lessonId: string) => {
@@ -380,6 +450,7 @@ export function AppProvider({
       github_url?: string;
       file_name?: string;
       answers?: Record<string, number>;
+      file?: File;
     }
   ) => {
     run(
@@ -416,6 +487,27 @@ export function AppProvider({
 
   const markAllNotificationsRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+    if (isSupabaseConfigured()) {
+      const s = scopeRef.current;
+      void (async () => {
+        await Promise.allSettled([
+          ...announcements
+            .filter((a) => !a.is_read)
+            .map((a) => announcementsApi.markAnnouncementRead(s, a.id)),
+          ...Array.from(
+            new Set(
+              messages
+                .filter((m) => !m.batch_id && m.is_unread)
+                .map((m) => m.thread_id)
+                .filter((id) => /^[0-9a-f-]{36}$/i.test(id))
+            )
+          ).map((cid) =>
+            apiFetchClient(`/conversations/${cid}/read`, { method: "POST" })
+          ),
+        ]);
+        await refresh();
+      })();
+    }
     pushToast("All notifications marked as read.", "electric");
   };
 
@@ -513,7 +605,12 @@ export function AppProvider({
 
   const attachResource = (
     lessonId: string,
-    input: { label: string; file_type: "PDF" | "DOCX" | "ZIP" | "PPTX"; size: string }
+    input: {
+      label: string;
+      file_type: "PDF" | "DOCX" | "ZIP" | "PPTX";
+      size: string;
+      file?: File;
+    }
   ) => {
     run(
       () => resourcesApi.attachResource(scopeRef.current, lessonId, input),

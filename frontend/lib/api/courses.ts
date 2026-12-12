@@ -1,9 +1,14 @@
-import { apiDelay } from "./client";
+import { apiDelay, apiFetch } from "./client";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { db } from "./mock-db";
 import { Scope, instructorScope } from "./scope";
 import { Course, Module } from "@/lib/types";
 
 export async function listCourses(scope: Scope): Promise<Course[]> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: Course[] }>("/courses");
+    return res.data;
+  }
   await apiDelay();
   if (scope.role === "admin") return [...db.courses];
   if (scope.role === "instructor") {
@@ -20,6 +25,10 @@ export async function listCourses(scope: Scope): Promise<Course[]> {
 }
 
 export async function listAllCoursesForPicker(scope: Scope): Promise<Course[]> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: Course[] }>("/courses/picker");
+    return res.data;
+  }
   await apiDelay(120);
   if (scope.role === "admin") return [...db.courses];
   return db.courses.filter((c) => c.status === "Published");
@@ -29,6 +38,12 @@ export async function toggleCourseStatus(
   scope: Scope,
   courseId: string
 ): Promise<Course> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: Course }>(`/courses/${courseId}/toggle-status`, {
+      method: "POST",
+    });
+    return res.data;
+  }
   await apiDelay(300);
   const course = db.courses.find((c) => c.id === courseId);
   if (!course) throw new Error("Course not found.");
@@ -48,6 +63,13 @@ export async function assignCourseInstructor(
   courseId: string,
   instructorId: string
 ): Promise<Course> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: Course }>(`/courses/${courseId}/instructor`, {
+      method: "POST",
+      body: JSON.stringify({ instructor_id: instructorId }),
+    });
+    return res.data;
+  }
   await apiDelay(300);
   if (scope.role !== "admin") throw new Error("Forbidden");
   const course = db.courses.find((c) => c.id === courseId);
@@ -69,6 +91,13 @@ export async function updateCourse(
     status?: Course["status"];
   }
 ): Promise<Course> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: Course }>(`/courses/${courseId}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    });
+    return res.data;
+  }
   await apiDelay(350);
   const course = db.courses.find((c) => c.id === courseId);
   if (!course) throw new Error("Course not found.");
@@ -95,6 +124,13 @@ export async function createCourse(
     thumbnail_url?: string;
   }
 ): Promise<Course> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: Course }>("/courses", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+    return res.data;
+  }
   await apiDelay(450);
   if (scope.role !== "admin" && scope.role !== "instructor") {
     throw new Error("Forbidden");
@@ -136,9 +172,33 @@ export async function listModulesForCourse(
   scope: Scope,
   courseId: string
 ): Promise<Module[]> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: Module[] }>("/modules");
+    return res.data
+      .filter((m) => m.course_id === courseId)
+      .sort((a, b) => a.order_index - b.order_index);
+  }
   await apiDelay(120);
   return db.modules
     .filter((m) => m.course_id === courseId)
     .sort((a, b) => a.order_index - b.order_index)
     .map((m) => ({ ...m }));
+}
+
+// Upload a course thumbnail image (real mode). Returns the public URL.
+export async function uploadCourseThumbnail(
+  scope: Scope,
+  courseId: string,
+  file: File
+): Promise<string> {
+  if (!isSupabaseConfigured()) {
+    return URL.createObjectURL(file);
+  }
+  const fd = new FormData();
+  fd.append("file", file);
+  const res = await apiFetch<{ data: { url: string } }>(
+    `/courses/${courseId}/thumbnail`,
+    { method: "POST", body: fd }
+  );
+  return res.data.url;
 }
