@@ -21,6 +21,6 @@ export function randomPassword(): string {
   let out = "Fl@";
   const buf = new Uint32Array(12);
   crypto.getRandomValues(buf);
-  for (const n of buf) out += chars[n % chars.length];
+  for (let i = 0; i < buf.length; i++) out += chars[buf[i] % chars.length];
   return out;
 }

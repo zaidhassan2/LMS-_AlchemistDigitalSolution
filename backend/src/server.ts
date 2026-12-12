@@ -99,6 +99,6 @@ app.use("/api", (_req, res) => res.status(404).json({ data: null, error: "Not fo
 
 app.use(errorHandler);
 
-app.listen(config.port, () => {
-  console.log(`Forgeline API listening on http://localhost:${config.port}`);
+app.listen(config.port, "0.0.0.0", () => {
+  console.log(`Forgeline API listening on http://0.0.0.0:${config.port}`);
 });
