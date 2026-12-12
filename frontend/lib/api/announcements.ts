@@ -1,4 +1,5 @@
-import { apiDelay } from "./client";
+import { apiDelay, apiFetch } from "./client";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { db } from "./mock-db";
 import { Scope, instructorScope, studentScope } from "./scope";
 import { Announcement } from "@/lib/types";
@@ -16,6 +17,12 @@ function scopedBatchIds(scope: Scope): string[] {
 export async function listAnnouncements(
   scope: Scope
 ): Promise<(Announcement & { is_read: boolean })[]> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: (Announcement & { is_read: boolean })[] }>(
+      "/announcements"
+    );
+    return res.data.map((a) => ({ ...a, batch_id: a.batch_id ?? "" }));
+  }
   await apiDelay(120);
   const batchIds = scopedBatchIds(scope);
   return db.announcements
@@ -33,6 +40,18 @@ export async function createAnnouncement(
   scope: Scope,
   input: AnnouncementFormInput
 ): Promise<Announcement> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: Announcement }>("/announcements", {
+      method: "POST",
+      body: JSON.stringify({
+        title: input.title,
+        body: input.body,
+        live_link: input.live_link || "",
+        batch_id: input.batch_id || "",
+      }),
+    });
+    return res.data;
+  }
   await apiDelay(400);
   if (scope.role === "student") throw new Error("Forbidden");
   const batch = db.batches.find((b) => b.id === input.batch_id);
@@ -60,6 +79,10 @@ export async function markAnnouncementRead(
   scope: Scope,
   announcementId: string
 ): Promise<void> {
+  if (isSupabaseConfigured()) {
+    await apiFetch(`/announcements/${announcementId}/read`, { method: "POST" });
+    return;
+  }
   await apiDelay(150);
   const ann = db.announcements.find((a) => a.id === announcementId);
   if (!ann) return;

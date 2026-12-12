@@ -16,8 +16,11 @@ import { AppShell } from "@/components/layout/AppShell";
 import { useAppStore } from "@/lib/store";
 import {
   getLessonForStudent,
+  lessonVideoUrl,
   listCourseLessonsForViewer,
 } from "@/lib/api/lessons";
+import { resourceFileUrl } from "@/lib/api/resources";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { parseVideoUrl } from "@/lib/validation/common";
 import { Widget } from "@/components/data/Widget";
 import { Button } from "@/components/ui/Button";
@@ -46,6 +49,7 @@ export default function StudentPlayerPage() {
     "loading"
   );
   const [courseLessons, setCourseLessons] = useState<Lesson[]>([]);
+  const [videoSrc, setVideoSrc] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,6 +64,14 @@ export default function StudentPlayerPage() {
       }
       setLesson(found);
       setLessonState("ready");
+      setVideoSrc(null);
+      if (found.video_source === "file") {
+        lessonVideoUrl(scope, found.id)
+          .then((url) => {
+            if (!cancelled && url) setVideoSrc(url);
+          })
+          .catch(() => {});
+      }
       const all = await listCourseLessonsForViewer(scope, found.course_id);
       if (!cancelled) setCourseLessons(all);
     })();
@@ -144,12 +156,12 @@ export default function StudentPlayerPage() {
         </div>
       );
     }
-    if (lesson.video_source === "file" && lesson.video_url) {
+    if (lesson.video_source === "file" && (videoSrc ?? lesson.video_url)) {
       return (
         <div className="relative aspect-video rounded-panel bg-ink overflow-hidden">
           <video
             controls
-            src={lesson.video_url}
+            src={videoSrc ?? lesson.video_url}
             className="w-full h-full"
             preload="metadata"
           />
@@ -347,12 +359,21 @@ export default function StudentPlayerPage() {
                         <button
                           key={res.id}
                           type="button"
-                          onClick={() =>
-                            pushToast(
-                              `Downloading ${res.label} (${res.file_type})`,
-                              "electric"
-                            )
-                          }
+                          onClick={async () => {
+                            if (isSupabaseConfigured()) {
+                              try {
+                                const url = await resourceFileUrl(scope, lesson.id, res.id);
+                                window.open(url, "_blank", "noopener");
+                              } catch {
+                                pushToast("Could not load this resource.", "rose");
+                              }
+                            } else {
+                              pushToast(
+                                `Downloading ${res.label} (${res.file_type})`,
+                                "electric"
+                              );
+                            }
+                          }}
                           className="inline-flex items-center gap-2.5 rounded-pill bg-canvas border border-line px-4 py-2 text-[14px] font-semibold text-ink hover:border-electric hover:text-electric transition-colors"
                         >
                           <Download size={15} strokeWidth={1.75} />

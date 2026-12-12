@@ -41,6 +41,8 @@ router.patch("/profile", requireAuth, h(authCtrl.updateMyProfile));
 router.get("/batches", requireAuth, h(batchesCtrl.batches));
 router.post("/batches", requireAuth, requireRole("admin"), h(batchesCtrl.create));
 router.get("/batches/:batchId/roster", requireAuth, h(batchesCtrl.roster));
+router.get("/enrollments", requireAuth, h(batchesCtrl.enrollments));
+router.get("/schedule", requireAuth, h(batchesCtrl.schedule));
 router.post("/batches/:batchId/roster", requireAuth, requireRole("admin"), h(batchesCtrl.addToRoster));
 router.delete("/batches/:batchId/roster/:studentId", requireAuth, requireRole("admin"), h(batchesCtrl.removeFromRoster));
 
@@ -131,6 +133,7 @@ router.get("/submissions/:submissionId/file-url", requireAuth, h(assessCtrl.subm
 router.get("/certificates/me", requireAuth, h(assessCtrl.myCertificates));
 router.get("/certificates/:certificateId.pdf", requireAuth, h(assessCtrl.certificatePdf));
 router.get("/public/verify/:certificateId", verifyLimiter, h(assessCtrl.publicVerify));
+router.get("/public/catalog", h(contentCtrl.publicCatalog));
 
 // ── Messaging (1-on-1) ────────────────────────────────────────────────────
 const messageLimiter = rateLimit({
@@ -144,6 +147,7 @@ const messageLimiter = rateLimit({
 
 router.post("/conversations", requireAuth, h(commsCtrl.createConversation));
 router.get("/conversations", requireAuth, h(commsCtrl.listConversations));
+router.get("/message-peers", requireAuth, h(commsCtrl.messagePeers));
 router.get("/conversations/:conversationId/messages", requireAuth, h(commsCtrl.listThreadMessages));
 router.post("/conversations/:conversationId/messages", requireAuth, messageLimiter, h(commsCtrl.sendMessage));
 router.post("/conversations/:conversationId/read", requireAuth, h(commsCtrl.markRead));

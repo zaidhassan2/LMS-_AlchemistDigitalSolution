@@ -1,4 +1,5 @@
-import { apiDelay } from "./client";
+import { apiDelay, apiFetch } from "./client";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { db } from "./mock-db";
 import { Scope } from "./scope";
 import { Submission } from "@/lib/types";
@@ -19,6 +20,10 @@ function canGrade(scope: Scope, submission: Submission): boolean {
 }
 
 export async function listSubmissions(scope: Scope): Promise<Submission[]> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: Submission[] }>("/submissions");
+    return res.data;
+  }
   await apiDelay(120);
   if (scope.role === "student") {
     return db.submissions
@@ -34,8 +39,27 @@ export async function listSubmissions(scope: Scope): Promise<Submission[]> {
 export async function submitAssignment(
   scope: Scope,
   assignmentId: string,
-  payload: { github_url?: string; file_name?: string; answers?: Record<string, number> }
+  payload: {
+    github_url?: string;
+    file_name?: string;
+    answers?: Record<string, number>;
+    file?: File;
+  }
 ): Promise<Submission> {
+  if (isSupabaseConfigured()) {
+    if (payload.answers) {
+      throw new Error("Quizzes must be submitted via submitQuizAttempt.");
+    }
+    const fd = new FormData();
+    fd.append("assignment_id", assignmentId);
+    if (payload.github_url) fd.append("github_url", payload.github_url);
+    if (payload.file) fd.append("file", payload.file);
+    const res = await apiFetch<{ data: Submission }>("/submissions", {
+      method: "POST",
+      body: fd,
+    });
+    return res.data;
+  }
   await apiDelay(400);
   if (scope.role !== "student") throw new Error("Forbidden");
   const asg = db.assignments.find((a) => a.id === assignmentId);
@@ -76,6 +100,13 @@ export async function gradeSubmission(
   score: number,
   feedback: string
 ): Promise<Submission> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: Submission }>(
+      `/submissions/${submissionId}/grade`,
+      { method: "PATCH", body: JSON.stringify({ score, feedback }) }
+    );
+    return res.data;
+  }
   await apiDelay(350);
   const sub = db.submissions.find((s) => s.id === submissionId);
   if (!sub) throw new Error("Submission not found.");
@@ -88,4 +119,53 @@ export async function gradeSubmission(
   sub.score = score;
   sub.feedback = feedback;
   return { ...sub };
+}
+
+export type QuizAttemptResult = {
+  score: number;
+  max_score: number;
+  pass_score: number;
+  passed: boolean;
+  correct: Record<string, boolean>;
+};
+
+export async function submitQuizAttempt(
+  scope: Scope,
+  assignmentId: string,
+  answers: Record<string, number>
+): Promise<QuizAttemptResult> {
+  if (!isSupabaseConfigured()) {
+    // Mock fallback: score locally against stored questions.
+    const qs = db.quizQuestions[assignmentId] ?? [];
+    const asg = db.assignments.find((a) => a.id === assignmentId);
+    const score = qs.reduce(
+      (sum, q) => sum + (answers[q.id] === q.correct_index ? q.marks : 0),
+      0
+    );
+    const max = asg?.max_score ?? qs.reduce((s, q) => s + q.marks, 0);
+    return {
+      score,
+      max_score: max,
+      pass_score: asg?.pass_mark ?? 0,
+      passed: score >= (asg?.pass_mark ?? 0),
+      correct: Object.fromEntries(
+        qs.map((q) => [q.id, answers[q.id] === q.correct_index])
+      ),
+    };
+  }
+  const res = await apiFetch<{ data: QuizAttemptResult }>(
+    `/assignments/${assignmentId}/quiz-attempt`,
+    { method: "POST", body: JSON.stringify({ answers }) }
+  );
+  return res.data;
+}
+
+export async function submissionFileUrl(
+  scope: Scope,
+  submissionId: string
+): Promise<string> {
+  const res = await apiFetch<{ data: { url: string } }>(
+    `/submissions/${submissionId}/file-url`
+  );
+  return res.data.url;
 }

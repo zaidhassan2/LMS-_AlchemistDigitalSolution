@@ -68,3 +68,7 @@ export async function adminAnalytics(req: AuthedRequest, res: Response) {
 export async function instructorAnalytics(req: AuthedRequest, res: Response) {
   ok(res, await getAnalytics("instructor", req.userId));
 }
+
+export async function messagePeers(req: AuthedRequest, res: Response) {
+  ok(res, await msgSvc.listMessagePeers(req.db, req.role, req.userId));
+}

@@ -1,4 +1,5 @@
-import { apiDelay } from "./client";
+import { apiDelay, apiFetch } from "./client";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { db } from "./mock-db";
 import { Scope } from "./scope";
 import { Module } from "@/lib/types";
@@ -17,6 +18,10 @@ function assertCanEditCourse(scope: Scope, courseId: string) {
 }
 
 export async function listModules(scope: Scope): Promise<Module[]> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: Module[] }>("/modules");
+    return res.data;
+  }
   await apiDelay(120);
   const courseIds = new Set(
     scope.role === "admin"
@@ -42,6 +47,13 @@ export async function createModule(
   courseId: string,
   title: string
 ): Promise<Module> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: Module }>("/modules", {
+      method: "POST",
+      body: JSON.stringify({ course_id: courseId, title }),
+    });
+    return res.data;
+  }
   await apiDelay(300);
   const course = assertCanEditCourse(scope, courseId);
   const order =
@@ -64,6 +76,13 @@ export async function renameModule(
   moduleId: string,
   title: string
 ): Promise<Module> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: Module }>(`/modules/${moduleId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ title }),
+    });
+    return res.data;
+  }
   await apiDelay(250);
   const mod = db.modules.find((m) => m.id === moduleId);
   if (!mod) throw new Error("Module not found.");
@@ -76,6 +95,10 @@ export async function deleteModule(
   scope: Scope,
   moduleId: string
 ): Promise<void> {
+  if (isSupabaseConfigured()) {
+    await apiFetch(`/modules/${moduleId}`, { method: "DELETE" });
+    return;
+  }
   await apiDelay(350);
   const mod = db.modules.find((m) => m.id === moduleId);
   if (!mod) return;
@@ -102,6 +125,23 @@ export async function reorderModule(
   moduleId: string,
   direction: "up" | "down"
 ): Promise<void> {
+  if (isSupabaseConfigured()) {
+    const all = await apiFetch<{ data: Module[] }>("/modules");
+    const target = all.data.find((m) => m.id === moduleId);
+    if (!target) return;
+    const siblings = all.data
+      .filter((m) => m.course_id === target.course_id)
+      .sort((a, b) => a.order_index - b.order_index);
+    const idx = siblings.findIndex((m) => m.id === moduleId);
+    const swapIdx = direction === "up" ? idx - 1 : idx + 1;
+    if (swapIdx < 0 || swapIdx >= siblings.length) return;
+    [siblings[idx], siblings[swapIdx]] = [siblings[swapIdx], siblings[idx]];
+    await apiFetch(`/courses/${target.course_id}/modules/reorder`, {
+      method: "PATCH",
+      body: JSON.stringify({ ordered_ids: siblings.map((m) => m.id) }),
+    });
+    return;
+  }
   await apiDelay(200);
   const mod = db.modules.find((m) => m.id === moduleId);
   if (!mod) return;

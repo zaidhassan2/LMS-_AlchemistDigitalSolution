@@ -112,6 +112,7 @@ export default function StudentAssignmentsPage() {
     submitAssignment(activeAssignmentId, {
       github_url: wantsGithub ? trimmedUrl : undefined,
       file_name: wantsFile && file ? file.name : undefined,
+      file: wantsFile ? file ?? undefined : undefined,
     });
     setTimeout(() => {
       setSubmitting(false);

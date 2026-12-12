@@ -173,3 +173,45 @@ export async function removeStudentFromBatch(db: Db, batchId: string, studentId:
   if (!deleted?.length) throw new HttpError(404, "Student is not in this batch.");
   await db.from("batches").update({ student_count: Math.max(0, (batch.student_count ?? 1) - 1) }).eq("id", batchId);
 }
+
+// All enrollments visible to the caller (RLS scopes: students see own,
+// instructors see their batches', admin sees all).
+export async function listEnrollments(db: Db): Promise<EnrollmentDTO[]> {
+  const { data, error } = await db.from("enrollments").select("*");
+  if (error) throw error;
+  return (data ?? []).map(toEnrollmentDTO);
+}
+
+export interface ScheduleEventDTO {
+  id: string;
+  batch_id: string;
+  course_title: string;
+  title: string;
+  day_index: number;
+  date_num: number | null;
+  start_hour: number;
+  duration_hours: number;
+  kind: "live" | "deadline" | "lab" | "review";
+  join_url?: string;
+  instructor_name: string;
+  room_label: string;
+}
+
+export async function listScheduleEvents(db: Db): Promise<ScheduleEventDTO[]> {
+  const { data, error } = await db.from("schedule_events").select("*").order("day_index").order("start_hour");
+  if (error) throw error;
+  return (data ?? []).map((r) => ({
+    id: r.id as string,
+    batch_id: r.batch_id as string,
+    course_title: (r.course_title as string) ?? "",
+    title: r.title as string,
+    day_index: (r.day_index as number) ?? 1,
+    date_num: (r.date_num as number) ?? null,
+    start_hour: (r.start_hour as number) ?? 18,
+    duration_hours: (r.duration_hours as number) ?? 1,
+    kind: r.kind as ScheduleEventDTO["kind"],
+    join_url: (r.join_url as string) ?? undefined,
+    instructor_name: (r.instructor_name as string) ?? "",
+    room_label: (r.room_label as string) ?? "",
+  }));
+}

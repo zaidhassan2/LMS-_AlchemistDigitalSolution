@@ -8,7 +8,11 @@
 
 import { getSupabase } from "@/lib/supabase/client";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
+// NEXT_PUBLIC_API_URL is the API origin (no /api/v1). Normalize so a trailing
+// slash or an accidental /api/v1 suffix can't produce a double path.
+const API_URL = `${(process.env.NEXT_PUBLIC_API_URL ?? "")
+  .replace(/\/+$/, "")
+  .replace(/\/api\/v1$/, "")}/api/v1`;
 
 type ToastFn = (title: string, tone?: "mint" | "electric" | "rose") => void;
 

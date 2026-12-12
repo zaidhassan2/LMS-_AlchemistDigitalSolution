@@ -1,4 +1,5 @@
-import { apiDelay } from "./client";
+import { apiDelay, apiFetch } from "./client";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { db } from "./mock-db";
 import { Scope } from "./scope";
 import { Enrollment, LessonProgress } from "@/lib/types";
@@ -6,6 +7,10 @@ import { Enrollment, LessonProgress } from "@/lib/types";
 export async function listLessonProgress(
   scope: Scope
 ): Promise<LessonProgress[]> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: LessonProgress[] }>("/progress");
+    return res.data;
+  }
   await apiDelay(120);
   if (scope.role === "student") {
     return db.lessonProgress
@@ -35,6 +40,12 @@ export async function markLessonComplete(
   scope: Scope,
   lessonId: string
 ): Promise<{ progress: LessonProgress; enrollment?: Enrollment }> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{
+      data: { progress: LessonProgress; enrollment?: Enrollment };
+    }>(`/progress/lessons/${lessonId}/complete`, { method: "POST" });
+    return res.data;
+  }
   await apiDelay(300);
   if (scope.role !== "student") throw new Error("Forbidden");
   const lesson = db.lessons.find((l) => l.id === lessonId);

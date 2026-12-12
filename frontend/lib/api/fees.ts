@@ -1,9 +1,16 @@
-import { apiDelay } from "./client";
+import { apiDelay, apiFetch } from "./client";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { db } from "./mock-db";
 import { Scope } from "./scope";
 import { Payment } from "@/lib/types";
 
 export async function listPayments(scope: Scope): Promise<Payment[]> {
+  if (isSupabaseConfigured()) {
+    // Instructors never see fee data (endpoint is admin|student only).
+    if (scope.role === "instructor") return [];
+    const res = await apiFetch<{ data: Payment[] }>("/payments");
+    return res.data;
+  }
   await apiDelay();
   if (scope.role === "admin") return [...db.payments];
   if (scope.role === "instructor") {
@@ -18,6 +25,13 @@ export async function recordPayment(
   paymentId: string,
   amountPkr: number
 ): Promise<Payment> {
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{ data: Payment }>("/payments/record", {
+      method: "POST",
+      body: JSON.stringify({ payment_id: paymentId, amount_pkr: amountPkr }),
+    });
+    return res.data;
+  }
   await apiDelay(400);
   if (scope.role !== "admin") throw new Error("Forbidden");
   const payment = db.payments.find((p) => p.id === paymentId);

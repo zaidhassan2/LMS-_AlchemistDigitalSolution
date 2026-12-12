@@ -6,6 +6,8 @@ import { Modal } from "@/components/ui/Overlays";
 import { Button } from "@/components/ui/Button";
 import { Assignment, QuizQuestion } from "@/lib/types";
 import { useAppStore } from "@/lib/store";
+import { submitQuizAttempt } from "@/lib/api/submissions";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 
 export function QuizModal({
   open,
@@ -18,7 +20,7 @@ export function QuizModal({
   assignment: Assignment | null;
   questions: QuizQuestion[];
 }) {
-  const { submitAssignment } = useAppStore();
+  const { submitAssignment, scope, refresh, pushToast } = useAppStore();
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -54,9 +56,22 @@ export function QuizModal({
     return score;
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (submitting || !allAnswered) return;
     setSubmitting(true);
+    if (isSupabaseConfigured()) {
+      try {
+        const res = await submitQuizAttempt(scope, assignment.id, answers);
+        setResult({ score: res.score, passed: res.passed });
+        void refresh();
+      } catch (e) {
+        setResult(null);
+        pushToast(e instanceof Error ? e.message : "Quiz submission failed.", "rose");
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
     const score = computeScore();
     const passed = score >= assignment.pass_mark;
     submitAssignment(assignment.id, { answers });

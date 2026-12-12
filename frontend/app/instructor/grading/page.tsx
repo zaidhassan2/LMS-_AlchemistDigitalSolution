@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import { ExternalLink, FileArchive } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAppStore } from "@/lib/store";
+import { submissionFileUrl } from "@/lib/api/submissions";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { gradeSchema } from "@/lib/validation/lessons";
 import { Widget } from "@/components/data/Widget";
 import { Button } from "@/components/ui/Button";
@@ -20,6 +22,8 @@ export default function InstructorGradingPage() {
     gradeSubmission,
     searchQuery,
     toGradeCount,
+    scope,
+    pushToast,
   } = useAppStore();
 
   const [filter, setFilter] = useState<"pending" | "graded" | "all">("pending");
@@ -240,10 +244,25 @@ export default function InstructorGradingPage() {
                     </span>
                   )
                 ) : activeSub.file_name ? (
-                  <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-ink pt-1">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!isSupabaseConfigured()) {
+                        pushToast(`File: ${activeSub.file_name}`, "electric");
+                        return;
+                      }
+                      try {
+                        const url = await submissionFileUrl(scope, activeSub.id);
+                        window.open(url, "_blank", "noopener");
+                      } catch {
+                        pushToast("Could not load the submitted file.", "rose");
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-electric hover:underline pt-1"
+                  >
                     <FileArchive size={15} strokeWidth={1.75} />
                     <span>{activeSub.file_name}</span>
-                  </span>
+                  </button>
                 ) : activeSub.answers ? (
                   <p className="text-[13px] text-muted pt-1">
                     Quiz answers submitted — score is computed automatically;
