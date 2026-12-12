@@ -7,6 +7,7 @@ import * as batchesCtrl from "../controllers/batches";
 import * as attendanceCtrl from "../controllers/attendance";
 import * as feesCtrl from "../controllers/fees";
 import * as contentCtrl from "../controllers/content";
+import * as assessCtrl from "../controllers/assessments";
 import { makeUpload, uploadErrorHandler } from "../middleware/upload";
 
 const router = Router();
@@ -97,5 +98,35 @@ router.get("/lessons/:lessonId/video-url", requireAuth, h(contentCtrl.lessonVide
 router.get("/lessons/:lessonId/resources/:resourceId/url", requireAuth, h(contentCtrl.resourceUrl));
 router.get("/progress", requireAuth, h(contentCtrl.listProgress));
 router.post("/progress/lessons/:lessonId/complete", requireAuth, requireRole("student"), h(contentCtrl.completeLesson));
+
+// ── Assignments & quizzes ─────────────────────────────────────────────────
+const verifyLimiter = rateLimit({
+  windowMs: config.rateLimit.windowMs,
+  max: config.rateLimit.verifyMax,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { data: null, error: "Too many requests. Try again later." },
+});
+
+router.get("/assignments", requireAuth, h(assessCtrl.listAssignments));
+router.post("/assignments", requireAuth, requireRole("admin", "instructor"), h(assessCtrl.createAssignment));
+router.delete("/assignments/:assignmentId", requireAuth, requireRole("admin", "instructor"), h(assessCtrl.deleteAssignment));
+router.get("/assignments/:assignmentId/questions", requireAuth, h(assessCtrl.listQuestions));
+router.post("/assignments/:assignmentId/quiz-attempt", requireAuth, requireRole("student"), h(assessCtrl.quizAttempt));
+
+// ── Submissions & grading ─────────────────────────────────────────────────
+router.get("/submissions", requireAuth, h(assessCtrl.listSubmissions));
+router.post(
+  "/submissions",
+  requireAuth, requireRole("student"),
+  makeUpload("submission", "file"), uploadErrorHandler, h(assessCtrl.submit)
+);
+router.patch("/submissions/:submissionId/grade", requireAuth, requireRole("admin", "instructor"), h(assessCtrl.grade));
+router.get("/submissions/:submissionId/file-url", requireAuth, h(assessCtrl.submissionFile));
+
+// ── Certificates ──────────────────────────────────────────────────────────
+router.get("/certificates/me", requireAuth, h(assessCtrl.myCertificates));
+router.get("/certificates/:certificateId.pdf", requireAuth, h(assessCtrl.certificatePdf));
+router.get("/public/verify/:certificateId", verifyLimiter, h(assessCtrl.publicVerify));
 
 export default router;
