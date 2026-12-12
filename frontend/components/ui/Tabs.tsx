@@ -70,7 +70,7 @@ export function SegmentedControl<T extends string>({
   return (
     <div
       role="group"
-      className={`inline-flex flex-wrap items-center gap-1 rounded-pill bg-canvas p-1 ${className}`}
+      className={`inline-flex flex-nowrap items-center gap-1 overflow-x-auto rounded-pill bg-canvas p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible ${className}`}
     >
       {options.map((opt) => {
         const active = opt.value === value;
@@ -80,7 +80,7 @@ export function SegmentedControl<T extends string>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(opt.value)}
-            className={`rounded-pill px-4 py-2 text-[14px] font-semibold transition-colors ${
+            className={`shrink-0 rounded-pill px-4 py-2 text-[14px] font-semibold whitespace-nowrap transition-colors ${
               active
                 ? "bg-electric text-white"
                 : "text-text hover:text-ink"
