@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { ZodError, ZodSchema } from "zod";
+import { z, ZodError, ZodSchema } from "zod";
 import jwt from "jsonwebtoken";
 import { config } from "../config";
 import { serviceClient, userClient } from "../lib/supabase";
@@ -98,7 +98,7 @@ export function requireRole(...roles: Role[]) {
 // ---------------------------------------------------------------------------
 // Zod helpers — validate body / query / params; throws 400 on failure
 // ---------------------------------------------------------------------------
-export function parseBody<T>(schema: ZodSchema<T>, body: unknown): T {
+export function parseBody<T>(schema: ZodSchema<T, z.ZodTypeDef, unknown>, body: unknown): T {
   try {
     return schema.parse(body);
   } catch (e) {
@@ -109,7 +109,7 @@ export function parseBody<T>(schema: ZodSchema<T>, body: unknown): T {
   }
 }
 
-export function parseQuery<T>(schema: ZodSchema<T>, query: unknown): T {
+export function parseQuery<T>(schema: ZodSchema<T, z.ZodTypeDef, unknown>, query: unknown): T {
   try {
     return schema.parse(query);
   } catch (e) {
@@ -120,7 +120,7 @@ export function parseQuery<T>(schema: ZodSchema<T>, query: unknown): T {
   }
 }
 
-export function parseParams<T>(schema: ZodSchema<T>, params: unknown): T {
+export function parseParams<T>(schema: ZodSchema<T, z.ZodTypeDef, unknown>, params: unknown): T {
   try {
     return schema.parse(params);
   } catch (e) {

@@ -30,4 +30,7 @@ export const config = {
   // When using a bare PostgREST container (no /rest/v1 prefix, no GoTrue),
   // set POSTGREST_BARE=1 so supabase-js URLs are rewritten.
   postgrestBare: process.env.POSTGREST_BARE === "1",
+  // "supabase" (default) | "local" — local stores uploads on disk and serves
+  // HMAC-signed URLs, for dev stacks without Supabase Storage.
+  storageMode: (process.env.STORAGE_MODE ?? "supabase") as "supabase" | "local",
 } as const;

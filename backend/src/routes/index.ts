@@ -6,6 +6,8 @@ import * as authCtrl from "../controllers/auth";
 import * as batchesCtrl from "../controllers/batches";
 import * as attendanceCtrl from "../controllers/attendance";
 import * as feesCtrl from "../controllers/fees";
+import * as contentCtrl from "../controllers/content";
+import { makeUpload, uploadErrorHandler } from "../middleware/upload";
 
 const router = Router();
 
@@ -46,5 +48,54 @@ router.put("/batches/:batchId/attendance", requireAuth, requireRole("admin", "in
 router.get("/payments", requireAuth, requireRole("admin", "student"), h(feesCtrl.list));
 router.post("/payments/record", requireAuth, requireRole("admin"), h(feesCtrl.record));
 router.get("/payments/:id/receipt.pdf", requireAuth, requireRole("admin", "student"), h(feesCtrl.receiptPdf));
+
+// ── Courses ───────────────────────────────────────────────────────────────
+router.get("/courses", requireAuth, h(contentCtrl.listCourses));
+router.get("/courses/picker", requireAuth, h(contentCtrl.listCoursesPicker));
+router.post("/courses", requireAuth, requireRole("admin", "instructor"), h(contentCtrl.createCourse));
+router.get("/courses/:courseId", requireAuth, h(contentCtrl.getCourse));
+router.patch("/courses/:courseId", requireAuth, requireRole("admin", "instructor"), h(contentCtrl.updateCourse));
+router.post("/courses/:courseId/toggle-status", requireAuth, requireRole("admin", "instructor"), h(contentCtrl.toggleCourse));
+router.post("/courses/:courseId/instructor", requireAuth, requireRole("admin"), h(contentCtrl.assignInstructor));
+router.post(
+  "/courses/:courseId/thumbnail",
+  requireAuth, requireRole("admin", "instructor"),
+  makeUpload("image", "file"), uploadErrorHandler, h(contentCtrl.uploadThumbnail)
+);
+
+// ── Modules ───────────────────────────────────────────────────────────────
+router.get("/modules", requireAuth, h(contentCtrl.listModules));
+router.post("/modules", requireAuth, requireRole("admin", "instructor"), h(contentCtrl.createModule));
+router.patch("/modules/:moduleId", requireAuth, requireRole("admin", "instructor"), h(contentCtrl.renameModule));
+router.delete("/modules/:moduleId", requireAuth, requireRole("admin", "instructor"), h(contentCtrl.deleteModule));
+router.patch("/courses/:courseId/modules/reorder", requireAuth, requireRole("admin", "instructor"), h(contentCtrl.reorderModules));
+
+// ── Lessons ───────────────────────────────────────────────────────────────
+router.get("/lessons", requireAuth, h(contentCtrl.listLessons));
+router.get("/courses/:courseId/lessons", requireAuth, h(contentCtrl.listCourseLessons));
+router.post("/lessons", requireAuth, requireRole("admin", "instructor"), h(contentCtrl.createLesson));
+router.get("/lessons/:lessonId", requireAuth, h(contentCtrl.getLesson));
+router.patch("/lessons/:lessonId", requireAuth, requireRole("admin", "instructor"), h(contentCtrl.updateLesson));
+router.delete("/lessons/:lessonId", requireAuth, requireRole("admin", "instructor"), h(contentCtrl.deleteLesson));
+router.patch("/courses/:courseId/lessons/reorder", requireAuth, requireRole("admin", "instructor"), h(contentCtrl.reorderLessons));
+
+// ── Lesson uploads + resources ────────────────────────────────────────────
+router.post(
+  "/lessons/:lessonId/video",
+  requireAuth, requireRole("admin", "instructor"),
+  makeUpload("video", "file"), uploadErrorHandler, h(contentCtrl.uploadLessonVideo)
+);
+router.post(
+  "/lessons/:lessonId/resources",
+  requireAuth, requireRole("admin", "instructor"),
+  makeUpload("resource", "file"), uploadErrorHandler, h(contentCtrl.uploadResource)
+);
+router.delete("/lessons/:lessonId/resources/:resourceId", requireAuth, requireRole("admin", "instructor"), h(contentCtrl.removeResource));
+
+// ── Signed URLs + progress ────────────────────────────────────────────────
+router.get("/lessons/:lessonId/video-url", requireAuth, h(contentCtrl.lessonVideoUrl));
+router.get("/lessons/:lessonId/resources/:resourceId/url", requireAuth, h(contentCtrl.resourceUrl));
+router.get("/progress", requireAuth, h(contentCtrl.listProgress));
+router.post("/progress/lessons/:lessonId/complete", requireAuth, requireRole("student"), h(contentCtrl.completeLesson));
 
 export default router;

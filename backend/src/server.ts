@@ -6,6 +6,9 @@ import { randomUUID } from "crypto";
 import { config } from "./config";
 import routes from "./routes";
 import { errorHandler } from "./middleware/auth";
+import { verifyLocalSignature } from "./services/storage";
+import fs from "fs";
+import path from "path";
 
 const app = express();
 app.disable("x-powered-by");
@@ -59,6 +62,37 @@ app.use(
 );
 
 app.use("/api/v1", routes);
+
+// Local-storage file serving (STORAGE_MODE=local only). Public buckets are
+// open; private buckets require a valid HMAC signature + expiry.
+if (config.storageMode === "local") {
+  const MIME: Record<string, string> = {
+    ".mp4": "video/mp4", ".webm": "video/webm", ".pdf": "application/pdf",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    ".zip": "application/zip", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+    ".png": "image/png", ".webp": "image/webp",
+  };
+  app.get("/files/:bucket/*", (req, res) => {
+    const bucket = req.params.bucket;
+    const objectPath = String((req.params as Record<string, unknown>)[0] ?? "");
+    const root = path.resolve(__dirname, "../.uploads");
+    let fsPath: string | null;
+    if (bucket === "thumbnails") {
+      // Public bucket — no signature needed.
+      const p = path.resolve(root, bucket, objectPath);
+      fsPath = p.startsWith(root) ? p : null;
+    } else {
+      const { exp, sig } = req.query as Record<string, string>;
+      fsPath = verifyLocalSignature(bucket, objectPath, exp ?? "", sig ?? "");
+      if (!fsPath) return res.status(403).json({ data: null, error: "Invalid or expired file URL." });
+    }
+    if (!fsPath || !fs.existsSync(fsPath)) return res.status(404).json({ data: null, error: "Not found." });
+    const ext = path.extname(fsPath).toLowerCase();
+    res.setHeader("Content-Type", MIME[ext] ?? "application/octet-stream");
+    fs.createReadStream(fsPath).pipe(res);
+  });
+}
 
 // 404 for unknown API routes
 app.use("/api", (_req, res) => res.status(404).json({ data: null, error: "Not found." }));
