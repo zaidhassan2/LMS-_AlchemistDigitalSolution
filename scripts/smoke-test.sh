@@ -3,7 +3,8 @@
 # Usage:  API_URL=https://your-api.onrender.com ./scripts/smoke-test.sh
 # Optional: FRONTEND_URL, and seed credentials via env (defaults = seed script).
 set -u
-API="${API_URL:-http://localhost:4000}/api/v1"
+API="${API_URL:-http://localhost:4000}"
+API="${API%/}/api/v1"
 PASS=0; FAIL=0
 ok()   { PASS=$((PASS+1)); printf "  ✅ %s\n" "$1"; }
 bad()  { FAIL=$((FAIL+1)); printf "  ❌ %s — %s\n" "$1" "$2"; }

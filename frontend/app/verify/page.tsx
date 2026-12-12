@@ -14,7 +14,7 @@ export default function VerifyIndexPage() {
         <div>
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-electric hover:underline mb-3"
+            className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-electric hover:underline mb-3 py-2 -my-2"
           >
             <ArrowLeft size={16} strokeWidth={1.75} />
             <span>Back to Forgeline Academy</span>
