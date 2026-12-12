@@ -1,0 +1,40 @@
+# Render blueprint — Forgeline Academy API
+# Deploy: Render Dashboard → New → Blueprint → point at this repo.
+# Set every env var below in the service's Environment tab (values are NOT
+# stored here on purpose).
+services:
+  - type: web
+    name: forgeline-api
+    runtime: node
+    rootDir: backend
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: PORT
+        sync: false
+      - key: STORAGE_MODE
+        value: supabase
+      - key: RATE_LIMIT_WINDOW_MS
+        value: "60000"
+      - key: RATE_LIMIT_MAX
+        value: "300"
+      - key: RATE_LIMIT_AUTH_MAX
+        value: "20"
+      - key: RATE_LIMIT_VERIFY_MAX
+        value: "30"
+    # NOTE: Render free tier sleeps after ~15 min idle — the first request
+    # after a cold start can take 30–60s. /health is used by the platform.
