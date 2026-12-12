@@ -7,6 +7,7 @@ import type {
   CourseCreateInput, CourseUpdateInput, LessonCreateInput, LessonUpdateInput,
 } from "../validation/content";
 import { objectUrl, type Bucket } from "./storage";
+import { maybeIssueCertificate } from "./certificates";
 
 type Db = SupabaseClient;
 
@@ -54,7 +55,7 @@ async function getCourseRow(db: Db, courseId: string) {
 }
 
 // Instructor may edit only courses they own (instructor_id or created_by).
-async function assertCourseEditable(db: Db, role: Role, userId: string, courseId: string) {
+export async function assertCourseEditable(db: Db, role: Role, userId: string, courseId: string) {
   const course = await getCourseRow(db, courseId);
   if (role === "admin") return course;
   if (role === "instructor" && (course.instructor_id === userId || course.created_by === userId)) {
@@ -582,6 +583,10 @@ export async function markLessonComplete(
       attendance_pct: updated.attendance_pct,
     };
   }
+
+  // Certificate auto-issue check after lesson completion
+  await maybeIssueCertificate(userId, lesson.course_id as string);
+
   return {
     progress: {
       id: lp.id, student_id: lp.student_id, lesson_id: lp.lesson_id,
