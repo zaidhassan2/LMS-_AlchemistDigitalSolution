@@ -178,6 +178,7 @@ create table if not exists public.lesson_progress (
   status text not null default 'in_progress' check (status in ('completed', 'in_progress', 'upcoming')),
   completed_at timestamptz,
   created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
   unique (student_id, lesson_id)
 );
 
@@ -385,6 +386,8 @@ create index if not exists idx_quiz_attempts_assignment on public.quiz_attempts 
 create index if not exists idx_quiz_attempts_student on public.quiz_attempts (student_id);
 create index if not exists idx_certificates_student on public.certificates (student_id);
 create index if not exists idx_certificates_course on public.certificates (course_id);
+create unique index if not exists certificates_student_course_uniq
+  on public.certificates (student_id, course_id) where status = 'issued';
 create index if not exists idx_conversations_batch on public.conversations (batch_id);
 create index if not exists idx_cp_user on public.conversation_participants (user_id);
 create index if not exists idx_messages_conversation on public.messages (conversation_id);
@@ -930,12 +933,23 @@ create policy certificates_admin_write on public.certificates for all to authent
   using (public.is_admin()) with check (public.is_admin());
 
 -- conversations ---------------------------------------------------------------
+
+-- Participant check that bypasses RLS on conversation_participants (avoids
+-- infinite recursion when used inside policies on that same table).
+create or replace function public.is_conversation_participant(p_conv uuid)
+returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.conversation_participants
+    where conversation_id = p_conv and user_id = auth.uid()
+  );
+$$;
+
 drop policy if exists conversations_select on public.conversations;
 create policy conversations_select on public.conversations for select to authenticated
   using (
     public.is_admin()
-    or exists (select 1 from public.conversation_participants cp
-               where cp.conversation_id = conversations.id and cp.user_id = auth.uid())
+    or public.is_conversation_participant(conversations.id)
   );
 
 drop policy if exists conversations_insert on public.conversations;
@@ -945,27 +959,33 @@ create policy conversations_insert on public.conversations for insert to authent
 -- conversation_participants ---------------------------------------------------
 drop policy if exists cp_select on public.conversation_participants;
 create policy cp_select on public.conversation_participants for select to authenticated
-  using (user_id = auth.uid() or public.is_admin());
+  using (
+    user_id = auth.uid()
+    or public.is_admin()
+    or public.is_conversation_participant(conversation_participants.conversation_id)
+  );
 
 drop policy if exists cp_insert on public.conversation_participants;
 create policy cp_insert on public.conversation_participants for insert to authenticated
-  with check (user_id = auth.uid() or public.is_admin());
+  with check (
+    user_id = auth.uid()
+    or public.is_admin()
+    or public.is_conversation_participant(conversation_participants.conversation_id)
+  );
 
 -- messages --------------------------------------------------------------------
 drop policy if exists messages_select on public.messages;
 create policy messages_select on public.messages for select to authenticated
   using (
     public.is_admin()
-    or exists (select 1 from public.conversation_participants cp
-               where cp.conversation_id = messages.conversation_id and cp.user_id = auth.uid())
+    or public.is_conversation_participant(messages.conversation_id)
   );
 
 drop policy if exists messages_insert on public.messages;
 create policy messages_insert on public.messages for insert to authenticated
   with check (
     sender_id = auth.uid()
-    and exists (select 1 from public.conversation_participants cp
-                where cp.conversation_id = messages.conversation_id and cp.user_id = auth.uid())
+    and public.is_conversation_participant(messages.conversation_id)
   );
 
 -- announcements ---------------------------------------------------------------
@@ -1013,6 +1033,89 @@ drop policy if exists schedule_events_write on public.schedule_events;
 create policy schedule_events_write on public.schedule_events for all to authenticated
   using (public.is_admin() or public.is_instructor_of_batch(batch_id))
   with check (public.is_admin() or public.is_instructor_of_batch(batch_id));
+
+-- ---------------------------------------------------------------------------
+-- 6b. ANALYTICS RPCs — computed in SQL, never row-loaded into the API.
+-- ---------------------------------------------------------------------------
+create or replace function public.analytics_admin()
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'active_students', (select count(*) from profiles where role = 'student'),
+    'published_courses', (select count(*) from courses where status = 'published'),
+    'avg_batch_completion', coalesce((select round(avg(progress_pct)) from enrollments), 0),
+    'active_batches', (select count(*) from batches where is_active),
+    'pending_dues_pkr', coalesce((select sum(due_pkr) from payments where due_pkr > 0), 0),
+    'to_grade', (select count(*) from submissions where status = 'submitted'),
+    'batch_completion', coalesce((
+      select jsonb_agg(jsonb_build_object('name', b.name, 'pct', coalesce(bc.pct, 0)) order by b.name)
+      from batches b
+      left join lateral (select round(avg(e.progress_pct)) as pct from enrollments e where e.batch_id = b.id) bc on true
+    ), '[]'::jsonb),
+    'recent_messages', coalesce((
+      select jsonb_agg(x order by x.sent_at desc) from (
+        select m.body, m.created_at as sent_at, p.full_name as sender_name
+        from messages m join profiles p on p.id = m.sender_id
+        order by m.created_at desc limit 5
+      ) x
+    ), '[]'::jsonb)
+  );
+$$;
+
+create or replace function public.analytics_instructor(p_uid uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_batches uuid[];
+  v_courses uuid[];
+  v_result jsonb;
+begin
+  select coalesce(array_agg(id), '{}') into v_batches from batches where instructor_id = p_uid;
+  select coalesce(array_agg(id), '{}') into v_courses from courses where instructor_id = p_uid or created_by = p_uid;
+
+  select jsonb_build_object(
+    'active_students', (
+      select count(distinct e.student_id) from enrollments e
+      where e.batch_id = any(v_batches) or e.course_id = any(v_courses)
+    ),
+    'published_courses', (select count(*) from courses where status = 'published' and id = any(v_courses)),
+    'avg_batch_completion', coalesce((
+      select round(avg(e.progress_pct)) from enrollments e
+      where e.batch_id = any(v_batches) or e.course_id = any(v_courses)
+    ), 0),
+    'active_batches', (select count(*) from batches where id = any(v_batches) and is_active),
+    'pending_dues_pkr', coalesce((
+      select sum(pay.due_pkr) from payments pay
+      where pay.due_pkr > 0 and (pay.batch_id = any(v_batches))
+    ), 0),
+    'to_grade', (
+      select count(*) from submissions s join assignments a on a.id = s.assignment_id
+      where s.status = 'submitted'
+        and (a.course_id = any(v_courses) or a.batch_id = any(v_batches))
+    ),
+    'batch_completion', coalesce((
+      select jsonb_agg(jsonb_build_object('name', b.name, 'pct', coalesce(bc.pct, 0)) order by b.name)
+      from batches b
+      left join lateral (select round(avg(e.progress_pct)) as pct from enrollments e where e.batch_id = b.id) bc on true
+      where b.id = any(v_batches)
+    ), '[]'::jsonb),
+    'recent_messages', coalesce((
+      select jsonb_agg(x order by x.sent_at desc) from (
+        select m.body, m.created_at as sent_at, p.full_name as sender_name
+        from messages m
+        join profiles p on p.id = m.sender_id
+        join conversation_participants cp on cp.conversation_id = m.conversation_id and cp.user_id = p_uid
+        order by m.created_at desc limit 5
+      ) x
+    ), '[]'::jsonb)
+  ) into v_result;
+  return v_result;
+end $$;
+
+revoke all on function public.analytics_admin() from public;
+revoke all on function public.analytics_instructor(uuid) from public;
+grant execute on function public.analytics_admin() to authenticated, service_role;
+grant execute on function public.analytics_instructor(uuid) to authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- 7. STORAGE BUCKETS + POLICIES
@@ -1153,6 +1256,13 @@ grant usage on schema public to anon, authenticated;
 grant all on all tables in schema public to authenticated;
 grant all on all sequences in schema public to authenticated;
 grant execute on all functions in schema public to anon, authenticated;
+
+-- Supabase's service_role bypasses RLS; ensure self-hosted stacks match.
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    alter role service_role bypassrls;
+  end if;
+end $$;
 
 -- Mirror Supabase default privileges so anon/authenticated get table-level
 -- access and RLS (not GRANT) is what actually gates rows.

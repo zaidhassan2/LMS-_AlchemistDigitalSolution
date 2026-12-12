@@ -2,6 +2,9 @@
 const supabaseHost = process.env.NEXT_PUBLIC_SUPABASE_URL
   ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).host
   : "*.supabase.co";
+const apiHost = process.env.NEXT_PUBLIC_API_URL
+  ? new URL(process.env.NEXT_PUBLIC_API_URL).host
+  : "localhost:4000";
 
 const isDev = process.env.NODE_ENV !== "production";
 const csp = [
@@ -10,9 +13,9 @@ const csp = [
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://www.youtube.com https://player.vimeo.com`,
   `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com`,
   `font-src 'self' https://fonts.gstatic.com`,
-  `img-src 'self' data: blob: https://i.ytimg.com https://*.ytimg.com`,
-  `media-src 'self' blob: https://*.youtube.com https://*.googlevideo.com https://player.vimeo.com`,
-  `connect-src 'self' ${supabaseHost} https://*.supabase.co wss://*.supabase.co https://www.youtube.com https://player.vimeo.com`,
+  `img-src 'self' data: blob: https://i.ytimg.com https://*.ytimg.com ${apiHost} https://*.supabase.co`,
+  `media-src 'self' blob: https://*.youtube.com https://*.googlevideo.com https://player.vimeo.com ${apiHost} https://*.supabase.co`,
+  `connect-src 'self' ${supabaseHost} ${apiHost} https://*.supabase.co wss://*.supabase.co https://www.youtube.com https://player.vimeo.com`,
   "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",

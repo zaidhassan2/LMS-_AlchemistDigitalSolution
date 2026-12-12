@@ -1,32 +1,34 @@
 # dependencies
-/node_modules
-/.pnp
+node_modules/
+.pnp
 .pnp.js
 
 # next.js
-/.next/
-/out/
+.next/
+out/
 
-# production
-/build
+# production builds
+dist/
+build/
 
-# misc
+# env files — NEVER commit secrets
+.env
+.env.*
+!.env.example
+
+# logs & os
+*.log
 .DS_Store
 *.pem
-
-# debug
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# env files — NEVER commit secrets
-.env
-.env*.local
-.env.development
-.env.test
-.env.production
-# .env.example IS committed on purpose (template only)
-
-# typescript
+# generated / local-only
+AUDIT_CODE_APPENDIX.md
 *.tsbuildinfo
 next-env.d.ts
+.playwright-mcp/
+backend/.uploads/
+
+# screenshots are committed under docs/screenshots
