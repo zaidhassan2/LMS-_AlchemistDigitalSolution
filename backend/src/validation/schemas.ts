@@ -24,6 +24,24 @@ export const registerStudentSchema = z.object({
 });
 export type RegisterStudentInput = z.infer<typeof registerStudentSchema>;
 
+// Public self-registration — students and instructors only, never admin.
+export const registerPublicSchema = z.object({
+  full_name: z.string().trim().min(3, "Full name must be at least 3 characters.").max(80),
+  email: emailSchema,
+  phone: pakistanPhone,
+  password: z.string().min(8, "Password must be at least 8 characters.").max(72),
+  role: z.enum(["student", "instructor"], { message: "Choose Student or Instructor." }),
+});
+export type RegisterPublicInput = z.infer<typeof registerPublicSchema>;
+
+// Admin-created instructor account (temporary password returned once).
+export const registerInstructorSchema = z.object({
+  full_name: z.string().trim().min(3, "Full name must be at least 3 characters.").max(80),
+  email: emailSchema,
+  phone: pakistanPhone,
+});
+export type RegisterInstructorInput = z.infer<typeof registerInstructorSchema>;
+
 export const newBatchSchema = z.object({
   name: z.string().trim().min(3).max(80),
   course_id: uuid,

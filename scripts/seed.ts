@@ -121,19 +121,19 @@ async function main() {
   console.log("enrollments ready");
 
   // ---- Modules + Lessons -------------------------------------------------------
-  const moduleDefs = [
-    { course: "mern-stack", title: "Module 01 · React State & Hooks" },
-    { course: "mern-stack", title: "Module 02 · Node.js & Express" },
-    { course: "mern-stack", title: "Module 03 · MongoDB & APIs" },
-    { course: "ui-ux-design", title: "Module 01 · Design Foundations" },
-    { course: "ui-ux-design", title: "Module 02 · Figma Systems" },
-    { course: "data-analytics", title: "Module 01 · SQL Window Functions" },
-    { course: "data-analytics", title: "Module 02 · Python for Analysis" },
-    { course: "cybersecurity", title: "Module 01 · Networking Basics" },
+  const moduleDefs: Array<{ id: string; course: string; title: string }> = [
+    { id: "b0000000-0000-4000-8000-000000000101", course: "mern-stack", title: "Module 01 · React State & Hooks" },
+    { id: "b0000000-0000-4000-8000-000000000102", course: "mern-stack", title: "Module 02 · Node.js & Express" },
+    { id: "b0000000-0000-4000-8000-000000000103", course: "mern-stack", title: "Module 03 · MongoDB & APIs" },
+    { id: "b0000000-0000-4000-8000-000000000104", course: "ui-ux-design", title: "Module 01 · Design Foundations" },
+    { id: "b0000000-0000-4000-8000-000000000105", course: "ui-ux-design", title: "Module 02 · Figma Systems" },
+    { id: "b0000000-0000-4000-8000-000000000106", course: "data-analytics", title: "Module 01 · SQL Window Functions" },
+    { id: "b0000000-0000-4000-8000-000000000107", course: "data-analytics", title: "Module 02 · Python for Analysis" },
+    { id: "b0000000-0000-4000-8000-000000000108", course: "cybersecurity", title: "Module 01 · Networking Basics" },
   ];
   const { data: modRows, error: mErr } = await sb.from("modules").upsert(
     moduleDefs.map((m, i) => ({
-      id: `mod-${m.course}-${i + 1}`,
+      id: m.id,
       course_id: courseId[m.course as keyof typeof courseId],
       title: m.title,
       position: i + 1,
@@ -217,9 +217,9 @@ async function main() {
 
   // ---- Payments -------------------------------------------------------------------
   const payments = [
-    { id: "pay-1", receipt_no: "", student_id: student1, batch_id: batchIds.mern, instalment_label: "Instalment 1 of 3", amount_pkr: 15000, paid_pkr: 15000, due_pkr: 30000, due_date: d(20), paid_at: ts(-80), status: "installment_plan" },
-    { id: "pay-2", receipt_no: "", student_id: student3, batch_id: batchIds.data, instalment_label: "Full payment", amount_pkr: 35000, paid_pkr: 35000, due_pkr: 0, due_date: null, paid_at: ts(-48), status: "paid" },
-    { id: "pay-3", receipt_no: "", student_id: student4, batch_id: batchIds.uiux, instalment_label: "Pending enrolment fee", amount_pkr: 38000, paid_pkr: 0, due_pkr: 38000, due_date: d(12), paid_at: null, status: "pending_dues" },
+    { id: "b0000000-0000-4000-8000-000000000c01", receipt_no: "", student_id: student1, batch_id: batchIds.mern, instalment_label: "Instalment 1 of 3", amount_pkr: 15000, paid_pkr: 15000, due_pkr: 30000, due_date: d(20), paid_at: ts(-80), status: "installment_plan" },
+    { id: "b0000000-0000-4000-8000-000000000c02", receipt_no: "", student_id: student3, batch_id: batchIds.data, instalment_label: "Full payment", amount_pkr: 35000, paid_pkr: 35000, due_pkr: 0, due_date: null, paid_at: ts(-48), status: "paid" },
+    { id: "b0000000-0000-4000-8000-000000000c03", receipt_no: "", student_id: student4, batch_id: batchIds.uiux, instalment_label: "Pending enrolment fee", amount_pkr: 38000, paid_pkr: 0, due_pkr: 38000, due_date: d(12), paid_at: null, status: "pending_dues" },
   ];
   await sb.from("payments").upsert(payments, { onConflict: "id" });
   console.log("submissions + payments ready");

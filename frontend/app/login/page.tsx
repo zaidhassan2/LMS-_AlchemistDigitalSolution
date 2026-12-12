@@ -23,9 +23,15 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
+  const SHOW_DEMO = process.env.NEXT_PUBLIC_SHOW_DEMO_LOGINS === "true";
+
   const [role, setRole] = useState<Role>("student");
-  const [email, setEmail] = useState(DEMO_CREDENTIALS.student.email);
-  const [password, setPassword] = useState(DEMO_CREDENTIALS.student.password);
+  const [email, setEmail] = useState(
+    SHOW_DEMO ? DEMO_CREDENTIALS.student.email : ""
+  );
+  const [password, setPassword] = useState(
+    SHOW_DEMO ? DEMO_CREDENTIALS.student.password : ""
+  );
   const [showPassword, setShowPassword] = useState(false);
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
@@ -34,8 +40,10 @@ function LoginForm() {
 
   const handleRoleSwitch = (nextRole: Role) => {
     setRole(nextRole);
-    setEmail(DEMO_CREDENTIALS[nextRole].email);
-    setPassword(DEMO_CREDENTIALS[nextRole].password);
+    if (SHOW_DEMO) {
+      setEmail(DEMO_CREDENTIALS[nextRole].email);
+      setPassword(DEMO_CREDENTIALS[nextRole].password);
+    }
     setEmailError("");
     setPasswordError("");
     setFormError("");
@@ -72,10 +80,11 @@ function LoginForm() {
     }
 
     const next = searchParams.get("next");
+    const actualRole = result.role ?? role;
     const target =
       next && next.startsWith("/") && !next.startsWith("//")
         ? next
-        : ROLE_HOME[role];
+        : ROLE_HOME[actualRole];
     // Full reload so the app provider re-bootstraps with the new session.
     window.location.href = target;
     void router;
@@ -133,19 +142,23 @@ function LoginForm() {
                 Sign in to portal
               </h2>
               <p className="text-[15px] text-muted mt-1">
-                Switch role below to pre-fill demo credentials.
+                {SHOW_DEMO
+                  ? "Switch role below to pre-fill demo credentials."
+                  : "Enter the email and password for your account."}
               </p>
             </div>
 
-            <SegmentedControl
-              value={role}
-              onChange={handleRoleSwitch}
-              options={[
-                { value: "student", label: "Student" },
-                { value: "instructor", label: "Instructor" },
-                { value: "admin", label: "Admin" },
-              ]}
-            />
+            {SHOW_DEMO && (
+              <SegmentedControl
+                value={role}
+                onChange={handleRoleSwitch}
+                options={[
+                  { value: "student", label: "Student" },
+                  { value: "instructor", label: "Instructor" },
+                  { value: "admin", label: "Admin" },
+                ]}
+              />
+            )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <Input
@@ -197,22 +210,30 @@ function LoginForm() {
                 size="lg"
                 disabled={submitting}
               >
-                {submitting ? "Signing in…" : (
-                  <>
-                    Sign in as <span className="capitalize">{role}</span>
-                  </>
-                )}
+                {submitting
+                  ? "Signing in…"
+                  : SHOW_DEMO
+                  ? `Sign in as ${role}`
+                  : "Sign in"}
               </Button>
             </form>
           </div>
 
           <div className="pt-6 mt-6 border-t border-line flex flex-wrap items-center justify-between gap-3 text-[14px]">
-            <Link
-              href="/verify/FGL-2026-0418"
-              className="font-semibold text-electric hover:underline"
-            >
-              Verify a certificate
-            </Link>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+              <Link
+                href="/register"
+                className="font-semibold text-electric hover:underline"
+              >
+                Create account
+              </Link>
+              <Link
+                href="/verify/FGL-2026-0418"
+                className="font-semibold text-electric hover:underline"
+              >
+                Verify a certificate
+              </Link>
+            </div>
             <span className="text-muted">Johar Town Campus · Lahore</span>
           </div>
         </div>

@@ -640,6 +640,27 @@ drop policy if exists profiles_admin_write on public.profiles;
 create policy profiles_admin_write on public.profiles for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
 
+-- Column-level guard: RLS cannot reliably prevent role self-escalation
+-- (WITH CHECK subqueries on the same row can see the NEW value under EPQ).
+-- A trigger sees OLD/NEW deterministically. Non-admin callers may never
+-- change role; service-role calls (auth.uid() null) are unaffected.
+create or replace function public.guard_profile_role()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.role is distinct from old.role
+     and auth.uid() is not null
+     and not public.is_admin() then
+    raise exception 'Role cannot be changed';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists trg_guard_profile_role on public.profiles;
+create trigger trg_guard_profile_role
+  before update on public.profiles
+  for each row execute function public.guard_profile_role();
+
 -- courses --------------------------------------------------------------------
 drop policy if exists courses_select on public.courses;
 create policy courses_select on public.courses for select to authenticated
@@ -1257,10 +1278,15 @@ grant all on all tables in schema public to authenticated;
 grant all on all sequences in schema public to authenticated;
 grant execute on all functions in schema public to anon, authenticated;
 
--- Supabase's service_role bypasses RLS; ensure self-hosted stacks match.
+-- Supabase's service_role already has BYPASSRLS; on self-hosted stacks the
+-- ALTER may fail (reserved role) — treat as best-effort, never fatal.
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'service_role') then
-    alter role service_role bypassrls;
+    begin
+      alter role service_role bypassrls;
+    exception when others then
+      null; -- hosted Supabase: already bypasses RLS
+    end;
   end if;
 end $$;
 
