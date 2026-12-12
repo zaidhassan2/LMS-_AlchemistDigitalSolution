@@ -230,6 +230,7 @@ All routes under `/api/v1`, `{ data, error }` envelope, Bearer JWT required unle
 
 - **Frontend → Vercel:** root directory `frontend`, build `npm run build`, env: the 3 `NEXT_PUBLIC_*` vars. Framework preset: Next.js.
 - **Backend → Render:** `render.yaml` blueprint (rootDir `backend`, `npm ci && npm run build`, `npm start`, health check `/api/v1/health`). Set the `sync:false` env vars in the dashboard.
+- **Backend → Vercel (alternative):** `backend/` also ships a serverless wrapper (`backend/api/index.ts` + `backend/vercel.json`). Create a second Vercel project with **Root Directory = `backend`** — no build command needed; Vercel compiles the function automatically. Caveats vs Render: ~4.5 MB request-body limit (large video/resource uploads will fail — keep `STORAGE_MODE=supabase`), cold starts on every idle period, and in-memory rate limits reset per instance. Render is recommended for production.
 - **Supabase Auth checklist:** Dashboard → Authentication → URL Configuration → **Site URL** = Vercel URL; **Redirect URLs** add it too. Seeded users are email-confirmed, so no confirmation email is needed for them.
 - **Cold starts:** Render free tier sleeps after ~15 min idle — the first request can take **30–60 s**. `/api/v1/health` wakes it.
 

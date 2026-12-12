@@ -99,6 +99,12 @@ app.use("/api", (_req, res) => res.status(404).json({ data: null, error: "Not fo
 
 app.use(errorHandler);
 
-app.listen(config.port, "0.0.0.0", () => {
-  console.log(`Forgeline API listening on http://0.0.0.0:${config.port}`);
-});
+export default app;
+
+// Only listen when run directly (`npm run dev` / `node dist/server.js`).
+// Vercel imports `app` as a serverless function and must NOT bind a port.
+if (require.main === module) {
+  app.listen(config.port, "0.0.0.0", () => {
+    console.log(`Forgeline API listening on http://0.0.0.0:${config.port}`);
+  });
+}

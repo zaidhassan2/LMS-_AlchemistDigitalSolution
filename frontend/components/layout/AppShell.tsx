@@ -25,6 +25,7 @@ import {
   Search,
   Settings,
   Sparkles,
+  UserCog,
   Users,
   X,
 } from "lucide-react";
@@ -116,6 +117,7 @@ function PromoCard({
 const NAV_ICONS: Record<string, LucideIcon> = {
   Dashboard: LayoutDashboard,
   Students: Users,
+  Instructors: UserCog,
   Batches: Layers,
   Fees: CreditCard,
   Courses: GraduationCap,

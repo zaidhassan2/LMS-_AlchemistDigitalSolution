@@ -106,6 +106,7 @@ export const NAV_BY_ROLE: Record<Role, NavSpec[]> = {
   admin: [
     { permission: "analytics:view", href: "/admin", label: "Dashboard" },
     { permission: "student:view-all", href: "/admin/students", label: "Students" },
+    { permission: "course:assign-instructor", href: "/admin/instructors", label: "Instructors" },
     { permission: "batch:manage", href: "/admin/batches", label: "Batches" },
     { permission: "fee:record", href: "/admin/fees", label: "Fees" },
     { permission: "course:create", href: "/admin/courses", label: "Courses" },
