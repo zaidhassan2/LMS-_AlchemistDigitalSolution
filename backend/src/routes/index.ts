@@ -8,6 +8,7 @@ import * as attendanceCtrl from "../controllers/attendance";
 import * as feesCtrl from "../controllers/fees";
 import * as contentCtrl from "../controllers/content";
 import * as assessCtrl from "../controllers/assessments";
+import * as commsCtrl from "../controllers/comms";
 import { makeUpload, uploadErrorHandler } from "../middleware/upload";
 
 const router = Router();
@@ -128,5 +129,32 @@ router.get("/submissions/:submissionId/file-url", requireAuth, h(assessCtrl.subm
 router.get("/certificates/me", requireAuth, h(assessCtrl.myCertificates));
 router.get("/certificates/:certificateId.pdf", requireAuth, h(assessCtrl.certificatePdf));
 router.get("/public/verify/:certificateId", verifyLimiter, h(assessCtrl.publicVerify));
+
+// ── Messaging (1-on-1) ────────────────────────────────────────────────────
+const messageLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => (req as unknown as { userId?: string }).userId ?? req.ip ?? "anon",
+  message: { data: null, error: "Too many messages. Slow down." },
+});
+
+router.post("/conversations", requireAuth, h(commsCtrl.createConversation));
+router.get("/conversations", requireAuth, h(commsCtrl.listConversations));
+router.get("/conversations/:conversationId/messages", requireAuth, h(commsCtrl.listThreadMessages));
+router.post("/conversations/:conversationId/messages", requireAuth, messageLimiter, h(commsCtrl.sendMessage));
+router.post("/conversations/:conversationId/read", requireAuth, h(commsCtrl.markRead));
+
+// ── Announcements ─────────────────────────────────────────────────────────
+router.get("/announcements", requireAuth, h(commsCtrl.listAnnouncements));
+router.post("/announcements", requireAuth, requireRole("admin", "instructor"), h(commsCtrl.createAnnouncement));
+router.post("/announcements/:announcementId/read", requireAuth, h(commsCtrl.markAnnouncementRead));
+router.get("/announcements/unread-count", requireAuth, h(commsCtrl.unreadAnnouncements));
+router.get("/notifications/unread", requireAuth, h(commsCtrl.unreadBadge));
+
+// ── Analytics ─────────────────────────────────────────────────────────────
+router.get("/analytics/admin", requireAuth, requireRole("admin"), h(commsCtrl.adminAnalytics));
+router.get("/analytics/instructor", requireAuth, requireRole("instructor", "admin"), h(commsCtrl.instructorAnalytics));
 
 export default router;
