@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 
 export function LandingFrame({ children }: { children: React.ReactNode }) {
@@ -21,6 +22,9 @@ export function LandingFrame({ children }: { children: React.ReactNode }) {
 }
 
 export function LandingNav() {
+  const pathname = usePathname();
+  const onLanding = pathname === "/";
+  const sectionHref = (hash: string) => (onLanding ? hash : `/${hash}`);
   const [menuOpen, setMenuOpen] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
 
@@ -52,16 +56,16 @@ export function LandingNav() {
             aria-label="Primary landing navigation"
             className="hidden lg:flex items-center gap-7 text-[15px] font-semibold text-ink"
           >
-            <a href="#courses" className="hover:text-electric transition-colors">
+            <a href={sectionHref("#courses")} className="hover:text-electric transition-colors">
               Courses
             </a>
             <a
-              href="#how-it-works"
+              href={sectionHref("#how-it-works")}
               className="hover:text-electric transition-colors"
             >
               How it works
             </a>
-            <a href="#verify" className="hover:text-electric transition-colors">
+            <a href={sectionHref("#verify")} className="hover:text-electric transition-colors">
               Verify certificate
             </a>
             <Link
@@ -74,7 +78,7 @@ export function LandingNav() {
 
           <div className="flex items-center gap-2.5">
             <a
-              href="#apply"
+              href={sectionHref("#apply")}
               className="hidden sm:inline-flex items-center justify-center rounded-pill bg-electric text-white px-5 h-10 text-[14px] font-semibold hover:opacity-95 active:scale-[0.97] transition-transform"
             >
               Apply for Batch 05
@@ -105,21 +109,21 @@ export function LandingNav() {
             className="lg:hidden mt-4 pt-4 border-t border-line flex flex-col gap-2"
           >
             <a
-              href="#courses"
+              href={sectionHref("#courses")}
               onClick={() => setMenuOpen(false)}
               className="rounded-row px-3 py-2.5 text-[15px] font-semibold text-ink hover:bg-electric-50"
             >
               Courses
             </a>
             <a
-              href="#how-it-works"
+              href={sectionHref("#how-it-works")}
               onClick={() => setMenuOpen(false)}
               className="rounded-row px-3 py-2.5 text-[15px] font-semibold text-ink hover:bg-electric-50"
             >
               How it works
             </a>
             <a
-              href="#verify"
+              href={sectionHref("#verify")}
               onClick={() => setMenuOpen(false)}
               className="rounded-row px-3 py-2.5 text-[15px] font-semibold text-ink hover:bg-electric-50"
             >
@@ -133,7 +137,7 @@ export function LandingNav() {
               Sign in
             </Link>
             <a
-              href="#apply"
+              href={sectionHref("#apply")}
               onClick={() => setMenuOpen(false)}
               className="mt-1 inline-flex items-center justify-center rounded-pill bg-electric text-white h-11 text-[15px] font-semibold"
             >
