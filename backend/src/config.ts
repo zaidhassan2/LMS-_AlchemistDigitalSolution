@@ -1,0 +1,33 @@
+import "dotenv/config";
+
+function required(name: string): string {
+  const v = process.env[name];
+  if (!v) throw new Error(`Missing required env var: ${name}`);
+  return v;
+}
+
+export const config = {
+  port: Number(process.env.PORT ?? 4000),
+  supabaseUrl: required("SUPABASE_URL"),
+  supabaseAnonKey: required("SUPABASE_ANON_KEY"),
+  supabaseServiceRoleKey: required("SUPABASE_SERVICE_ROLE_KEY"),
+  frontendUrl: process.env.FRONTEND_URL ?? "http://localhost:3000",
+  corsOrigins: (process.env.CORS_ORIGINS ?? "http://localhost:3000")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
+  rateLimit: {
+    windowMs: Number(process.env.RATE_LIMIT_WINDOW_MS ?? 60_000),
+    max: Number(process.env.RATE_LIMIT_MAX ?? 300),
+    authMax: Number(process.env.RATE_LIMIT_AUTH_MAX ?? 20),
+    verifyMax: Number(process.env.RATE_LIMIT_VERIFY_MAX ?? 30),
+  },
+  // "supabase" (default): verify JWT via auth.getUser (production).
+  // "local-jwt": verify HS256 JWT locally with SUPABASE_JWT_SECRET — for
+  // local dev against a self-hosted PostgREST stack. NEVER use in production.
+  authMode: (process.env.AUTH_MODE ?? "supabase") as "supabase" | "local-jwt",
+  jwtSecret: process.env.SUPABASE_JWT_SECRET ?? "",
+  // When using a bare PostgREST container (no /rest/v1 prefix, no GoTrue),
+  // set POSTGREST_BARE=1 so supabase-js URLs are rewritten.
+  postgrestBare: process.env.POSTGREST_BARE === "1",
+} as const;

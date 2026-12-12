@@ -1,0 +1,215 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { serviceClient } from "../lib/supabase";
+import { HttpError, type Role } from "../middleware/auth";
+import { displayDate } from "../utils/format";
+import { randomPassword } from "../utils/dates";
+import type { RegisterStudentInput } from "../validation/schemas";
+
+type Db = SupabaseClient;
+
+export interface ProfileDTO {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  role: Role;
+  avatar_initials: string;
+  avatar_color: string;
+  city: string;
+  joined_at: string;
+}
+
+export function toProfileDTO(row: Record<string, unknown>): ProfileDTO {
+  return {
+    id: row.id as string,
+    full_name: row.full_name as string,
+    email: row.email as string,
+    phone: (row.phone as string) ?? "",
+    role: row.role as Role,
+    avatar_initials: (row.avatar_initials as string) ?? "",
+    avatar_color: (row.avatar_color as string) ?? "#2F5BFF",
+    city: (row.city as string) ?? "",
+    joined_at: displayDate(row.joined_at as string),
+  };
+}
+
+export async function getProfile(db: Db, userId: string): Promise<ProfileDTO> {
+  const { data, error } = await db.from("profiles").select("*").eq("id", userId).single();
+  if (error || !data) throw new HttpError(404, "Profile not found.");
+  return toProfileDTO(data);
+}
+
+// Students list — scoped exactly like the mock service did:
+// admin → all students; instructor → students in their batches/courses;
+// student → only self.
+export async function listStudents(db: Db, role: Role, userId: string): Promise<ProfileDTO[]> {
+  if (role === "student") {
+    return [await getProfile(db, userId)];
+  }
+  if (role === "admin") {
+    const { data, error } = await db.from("profiles").select("*").eq("role", "student");
+    if (error) throw error;
+    return (data ?? []).map(toProfileDTO);
+  }
+  // instructor: students enrolled in batches they teach or courses they own
+  const { data: batches } = await db.from("batches").select("id").eq("instructor_id", userId);
+  const { data: courses } = await db
+    .from("courses")
+    .select("id")
+    .or(`instructor_id.eq.${userId},created_by.eq.${userId}`);
+  const batchIds = (batches ?? []).map((b) => b.id);
+  const courseIds = (courses ?? []).map((c) => c.id);
+  let q = db.from("enrollments").select("student_id");
+  const ors: string[] = [];
+  if (batchIds.length) ors.push(`batch_id.in.(${batchIds.join(",")})`);
+  if (courseIds.length) ors.push(`course_id.in.(${courseIds.join(",")})`);
+  if (!ors.length) return [];
+  q = q.or(ors.join(","));
+  const { data: enr, error } = await q;
+  if (error) throw error;
+  const ids = Array.from(new Set((enr ?? []).map((e) => e.student_id)));
+  if (!ids.length) return [];
+  const { data: profiles, error: pErr } = await db.from("profiles").select("*").in("id", ids);
+  if (pErr) throw pErr;
+  return (profiles ?? []).map(toProfileDTO);
+}
+
+// All profiles the current user may message/reference (mirrors listAllProfiles).
+export async function listAllProfiles(db: Db, role: Role, userId: string): Promise<ProfileDTO[]> {
+  if (role === "admin") {
+    const { data, error } = await db.from("profiles").select("*");
+    if (error) throw error;
+    return (data ?? []).map(toProfileDTO);
+  }
+  if (role === "student") return [await getProfile(db, userId)];
+  // instructor: self + other instructors + students in own batches/courses
+  const students = await listStudents(db, role, userId);
+  const { data: instructors } = await db.from("profiles").select("*").eq("role", "instructor");
+  const { data: me } = await db.from("profiles").select("*").eq("id", userId).single();
+  const all = [...(instructors ?? []), ...(me ? [me] : []), ...((await db.from("profiles").select("*").in("id", students.map((s) => s.id))).data ?? [])];
+  const seen = new Set<string>();
+  return all.filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true))).map(toProfileDTO);
+}
+
+export async function updateProfile(
+  db: Db,
+  userId: string,
+  input: { full_name: string; phone: string; city?: string }
+): Promise<ProfileDTO> {
+  const initials = input.full_name
+    .split(/\s+/)
+    .map((w) => w[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+  const { data, error } = await db
+    .from("profiles")
+    .update({
+      full_name: input.full_name,
+      phone: input.phone,
+      ...(input.city ? { city: input.city } : {}),
+      avatar_initials: initials,
+    })
+    .eq("id", userId)
+    .select()
+    .single();
+  if (error) throw new HttpError(400, "Could not update profile.");
+  return toProfileDTO(data);
+}
+
+const AVATAR_COLORS = ["#2F5BFF", "#E0435E", "#C99A00", "#1F9D55", "#63CFF2"];
+
+// Admin-only: creates the Supabase Auth user (role in app_metadata ONLY),
+// then enrols them and records the fee plan + first payment.
+export async function registerStudent(
+  db: Db,
+  input: RegisterStudentInput
+): Promise<{ profile: ProfileDTO; temporary_password: string }> {
+  const { data: course } = await db.from("courses").select("id, fee_pkr").eq("id", input.course_id).single();
+  const { data: batch } = await db.from("batches").select("id, course_id, capacity, student_count").eq("id", input.batch_id).single();
+  if (!course || !batch) throw new HttpError(404, "Course or batch not found.");
+  if (batch.course_id !== course.id) throw new HttpError(400, "Batch does not belong to that course.");
+  if ((batch.student_count ?? 0) >= (batch.capacity ?? 0)) {
+    throw new HttpError(409, "Batch is at capacity.");
+  }
+
+  const tempPassword = randomPassword();
+  const { data: created, error: authErr } = await serviceClient.auth.admin.createUser({
+    email: input.email.toLowerCase(),
+    password: tempPassword,
+    email_confirm: true,
+    user_metadata: { full_name: input.full_name }, // display name only — NOT role
+    app_metadata: { role: "student" },
+  });
+  if (authErr) {
+    if (authErr.message?.toLowerCase().includes("already")) {
+      throw new HttpError(409, "A user with this email already exists.");
+    }
+    throw new HttpError(500, "Could not create the student account.");
+  }
+  const userId = created.user!.id;
+
+  // trigger created a bare profile — fill it in (admin db bypasses column rules)
+  const { count: profileCount } = await db.from("profiles").select("id", { count: "exact", head: true }).eq("id", userId);
+  const color = AVATAR_COLORS[(profileCount ?? 0) % AVATAR_COLORS.length];
+  const { data: prof, error: profErr } = await db
+    .from("profiles")
+    .update({
+      full_name: input.full_name,
+      phone: input.phone,
+      avatar_initials: input.full_name.split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase(),
+      avatar_color: color,
+      city: "Lahore",
+    })
+    .eq("id", userId)
+    .select()
+    .single();
+  if (profErr) throw profErr;
+
+  const { count: lessonCount } = await db
+    .from("lessons")
+    .select("id", { count: "exact", head: true })
+    .eq("course_id", course.id);
+
+  const { error: enrErr } = await db.from("enrollments").insert({
+    student_id: userId,
+    batch_id: batch.id,
+    course_id: course.id,
+    level: "beginner",
+    lessons_total: lessonCount ?? 0,
+    fee_plan:
+      input.fee_plan === "full" ? "full_paid" : input.fee_plan === "installment" ? "installment" : "pending",
+  });
+  if (enrErr) throw new HttpError(500, "Could not enrol the student.");
+
+  await db.from("batches").update({ student_count: (batch.student_count ?? 0) + 1 }).eq("id", batch.id);
+
+  const totalFee = course.fee_pkr ?? 0;
+  const paidFirst = Math.min(input.first_payment_pkr, totalFee);
+  const due = Math.max(0, totalFee - paidFirst);
+  const { error: payErr } = await db.from("payments").insert({
+    student_id: userId,
+    batch_id: batch.id,
+    instalment_label:
+      input.fee_plan === "full" ? "Full fee" : `Instalment plan (${input.instalments_count}x)`,
+    amount_pkr: totalFee,
+    paid_pkr: paidFirst,
+    due_pkr: due,
+    due_date: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10),
+    paid_at: paidFirst > 0 ? new Date().toISOString() : null,
+    status: due === 0 ? "paid" : input.fee_plan === "pending" ? "pending_dues" : "installment_plan",
+  });
+  if (payErr) throw new HttpError(500, "Could not record the fee plan.");
+
+  await db.from("fee_plans").insert({
+    student_id: userId,
+    batch_id: batch.id,
+    course_id: course.id,
+    plan: input.fee_plan === "full" ? "full_paid" : input.fee_plan === "installment" ? "installment" : "pending",
+    total_pkr: totalFee,
+    instalments_count: input.instalments_count,
+  });
+
+  return { profile: toProfileDTO(prof), temporary_password: tempPassword };
+}
