@@ -3,7 +3,11 @@ import { serviceClient } from "../lib/supabase";
 import { HttpError, type Role } from "../middleware/auth";
 import { displayDate } from "../utils/format";
 import { randomPassword } from "../utils/dates";
-import type { RegisterStudentInput } from "../validation/schemas";
+import type {
+  RegisterInstructorInput,
+  RegisterPublicInput,
+  RegisterStudentInput,
+} from "../validation/schemas";
 
 type Db = SupabaseClient;
 
@@ -120,6 +124,85 @@ export async function updateProfile(
 
 const AVATAR_COLORS = ["#2F5BFF", "#E0435E", "#C99A00", "#1F9D55", "#63CFF2"];
 
+// The auth trigger creates a bare profile — fill in name/phone/avatar.
+// Works with any Db client that can update profiles (admin user-token or
+// service client for public registration).
+async function completeProfile(
+  db: Db,
+  userId: string,
+  fullName: string,
+  phone: string
+): Promise<ProfileDTO> {
+  const { count: profileCount } = await db
+    .from("profiles")
+    .select("id", { count: "exact", head: true })
+    .eq("id", userId);
+  const color = AVATAR_COLORS[(profileCount ?? 0) % AVATAR_COLORS.length];
+  const { data: prof, error: profErr } = await db
+    .from("profiles")
+    .update({
+      full_name: fullName,
+      phone,
+      avatar_initials: fullName
+        .split(/\s+/)
+        .map((w) => w[0])
+        .filter(Boolean)
+        .slice(0, 2)
+        .join("")
+        .toUpperCase(),
+      avatar_color: color,
+      city: "Lahore",
+    })
+    .eq("id", userId)
+    .select()
+    .single();
+  if (profErr) throw profErr;
+  return toProfileDTO(prof);
+}
+
+async function createAuthUser(
+  email: string,
+  password: string,
+  fullName: string,
+  role: "student" | "instructor"
+): Promise<string> {
+  const { data: created, error: authErr } = await serviceClient.auth.admin.createUser({
+    email: email.toLowerCase(),
+    password,
+    email_confirm: true,
+    user_metadata: { full_name: fullName }, // display name only — NOT role
+    app_metadata: { role },
+  });
+  if (authErr) {
+    if (authErr.message?.toLowerCase().includes("already")) {
+      throw new HttpError(409, "A user with this email already exists.");
+    }
+    throw new HttpError(500, "Could not create the account.");
+  }
+  return created.user!.id;
+}
+
+// Public self-registration: student or instructor chooses their own password.
+// No enrollment/fee — a student picks a batch after logging in.
+export async function registerPublic(
+  input: RegisterPublicInput
+): Promise<{ profile: ProfileDTO }> {
+  const userId = await createAuthUser(input.email, input.password, input.full_name, input.role);
+  const profile = await completeProfile(serviceClient, userId, input.full_name, input.phone);
+  return { profile };
+}
+
+// Admin-only: creates an instructor account with a temporary password.
+export async function registerInstructor(
+  db: Db,
+  input: RegisterInstructorInput
+): Promise<{ profile: ProfileDTO; temporary_password: string }> {
+  const tempPassword = randomPassword();
+  const userId = await createAuthUser(input.email, tempPassword, input.full_name, "instructor");
+  const profile = await completeProfile(db, userId, input.full_name, input.phone);
+  return { profile, temporary_password: tempPassword };
+}
+
 // Admin-only: creates the Supabase Auth user (role in app_metadata ONLY),
 // then enrols them and records the fee plan + first payment.
 export async function registerStudent(
@@ -135,37 +218,9 @@ export async function registerStudent(
   }
 
   const tempPassword = randomPassword();
-  const { data: created, error: authErr } = await serviceClient.auth.admin.createUser({
-    email: input.email.toLowerCase(),
-    password: tempPassword,
-    email_confirm: true,
-    user_metadata: { full_name: input.full_name }, // display name only — NOT role
-    app_metadata: { role: "student" },
-  });
-  if (authErr) {
-    if (authErr.message?.toLowerCase().includes("already")) {
-      throw new HttpError(409, "A user with this email already exists.");
-    }
-    throw new HttpError(500, "Could not create the student account.");
-  }
-  const userId = created.user!.id;
+  const userId = await createAuthUser(input.email, tempPassword, input.full_name, "student");
 
-  // trigger created a bare profile — fill it in (admin db bypasses column rules)
-  const { count: profileCount } = await db.from("profiles").select("id", { count: "exact", head: true }).eq("id", userId);
-  const color = AVATAR_COLORS[(profileCount ?? 0) % AVATAR_COLORS.length];
-  const { data: prof, error: profErr } = await db
-    .from("profiles")
-    .update({
-      full_name: input.full_name,
-      phone: input.phone,
-      avatar_initials: input.full_name.split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase(),
-      avatar_color: color,
-      city: "Lahore",
-    })
-    .eq("id", userId)
-    .select()
-    .single();
-  if (profErr) throw profErr;
+  const profile = await completeProfile(db, userId, input.full_name, input.phone);
 
   const { count: lessonCount } = await db
     .from("lessons")
@@ -211,5 +266,5 @@ export async function registerStudent(
     instalments_count: input.instalments_count,
   });
 
-  return { profile: toProfileDTO(prof), temporary_password: tempPassword };
+  return { profile, temporary_password: tempPassword };
 }

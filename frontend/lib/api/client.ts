@@ -6,6 +6,8 @@
 // - 403 → redirects to /unauthorized
 // - surfaces a toast on failure via the registered toast handler
 
+import { getSupabase } from "@/lib/supabase/client";
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 type ToastFn = (title: string, tone?: "mint" | "electric" | "rose") => void;
@@ -28,12 +30,25 @@ export async function apiFetch<T>(
   path: string,
   init?: RequestInit & { toastOnError?: boolean }
 ): Promise<T> {
-  const { toastOnError = true, ...rest } = init ?? {};
+  const { toastOnError = true, headers: initHeaders, ...rest } = init ?? {};
   let res: Response;
   try {
+    // Real mode: attach the Supabase access token. Mock mode sends none.
+    let token: string | null = null;
+    const sb = getSupabase();
+    if (sb) {
+      const { data } = await sb.auth.getSession();
+      token = data.session?.access_token ?? null;
+    }
     res = await fetch(`${API_URL}${path}`, {
       credentials: "include",
-      headers: { "Content-Type": "application/json", ...(rest.headers ?? {}) },
+      headers: {
+        ...(rest.body instanceof FormData
+          ? {}
+          : { "Content-Type": "application/json" }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(initHeaders ?? {}),
+      },
       ...rest,
     });
   } catch {

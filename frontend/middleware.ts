@@ -1,22 +1,33 @@
 // UI guards are for user experience only.
 // Real enforcement = Supabase RLS + backend API checks.
+//
+// Two session modes:
+//  - REAL: Supabase Auth session cookies, verified via @supabase/ssr.
+//    Role comes from app_metadata.
+//  - MOCK: signed fl_session cookie (demo mode when Supabase env is absent).
 
 import { NextRequest, NextResponse } from "next/server";
+import { createServerClient } from "@supabase/ssr";
 import {
   decodeSessionCookie,
   SESSION_COOKIE,
+  type SessionRole,
 } from "@/lib/auth/session";
 import { ROLE_HOME } from "@/lib/auth/permissions";
 
 const PUBLIC_PREFIXES = [
-  "/",
   "/login",
+  "/register",
   "/verify",
   "/unauthorized",
   "/_next",
   "/api",
   "/favicon",
 ];
+
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const REAL_AUTH = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 
 function isPublic(pathname: string): boolean {
   if (pathname === "/") return true;
@@ -29,53 +40,98 @@ function roleHome(role: string): string {
   return ROLE_HOME[role as keyof typeof ROLE_HOME] ?? "/login";
 }
 
-export function middleware(req: NextRequest) {
-  const { pathname, search } = req.nextUrl;
-  const session = decodeSessionCookie(req.cookies.get(SESSION_COOKIE)?.value);
+function allowedPrefixesFor(role: SessionRole): string[] {
+  if (role === "admin") return ["/admin", "/instructor"];
+  if (role === "instructor") return ["/instructor"];
+  return ["/student"];
+}
 
-  // Logged-in users should not see the login page.
-  if (pathname === "/login" || pathname === "/login/") {
+function guard(
+  req: NextRequest,
+  session: { role: SessionRole } | null
+): { redirect?: string; allow: boolean } {
+  const { pathname, search } = req.nextUrl;
+
+  // Logged-in users should not see auth pages.
+  if (pathname === "/login" || pathname === "/register") {
     if (session) {
       const next = req.nextUrl.searchParams.get("next");
-      const target =
-        next && next.startsWith("/") && !next.startsWith("//")
-          ? next
-          : roleHome(session.role);
-      return NextResponse.redirect(new URL(target, req.url));
+      return {
+        redirect:
+          next && next.startsWith("/") && !next.startsWith("//")
+            ? next
+            : roleHome(session.role),
+        allow: false,
+      };
     }
-    return NextResponse.next();
+    return { allow: true };
   }
 
-  if (isPublic(pathname)) {
-    return NextResponse.next();
-  }
+  if (isPublic(pathname)) return { allow: true };
 
   if (!session) {
-    const url = new URL("/login", req.url);
-    url.searchParams.set("next", pathname + search);
-    return NextResponse.redirect(url);
+    return {
+      redirect: `/login?next=${encodeURIComponent(pathname + search)}`,
+      allow: false,
+    };
   }
 
-  const allowedPrefixes =
-    session.role === "admin"
-      ? ["/admin", "/instructor"]
-      : session.role === "instructor"
-      ? ["/instructor"]
-      : ["/student"];
-
-  const permitted = allowedPrefixes.some(
+  const permitted = allowedPrefixesFor(session.role).some(
     (p) => pathname === p || pathname.startsWith(`${p}/`)
   );
+  if (permitted) return { allow: true };
 
-  if (!permitted) {
-    // Wrong role for this area → 403 page
-    if (pathname.startsWith("/admin") || pathname.startsWith("/instructor") || pathname.startsWith("/student")) {
-      return NextResponse.redirect(new URL("/unauthorized", req.url));
+  if (
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/instructor") ||
+    pathname.startsWith("/student")
+  ) {
+    return { redirect: "/unauthorized", allow: false };
+  }
+  return { redirect: roleHome(session.role), allow: false };
+}
+
+export async function middleware(req: NextRequest) {
+  if (REAL_AUTH && SUPABASE_URL && SUPABASE_ANON_KEY) {
+    let role: SessionRole | null = null;
+
+    const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      cookies: {
+        getAll() {
+          return req.cookies.getAll();
+        },
+        setAll() {
+          // Cookie refresh is handled by the browser client; middleware only
+          // needs to read the session for UX redirects.
+        },
+      },
+    });
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (user) {
+      const r = user.app_metadata?.role;
+      role = r === "admin" || r === "instructor" || r === "student" ? r : "student";
     }
-    // Any other authenticated route → own dashboard
-    return NextResponse.redirect(new URL(roleHome(session.role), req.url));
+
+    const result = guard(req, role ? { role } : null);
+    if (result.redirect) {
+      return NextResponse.redirect(new URL(result.redirect, req.url));
+    }
+    return NextResponse.next();
   }
 
+  // Mock/demo mode.
+  const session = decodeSessionCookie(req.cookies.get(SESSION_COOKIE)?.value);
+  const result = guard(
+    req,
+    session ? { role: session.role as SessionRole } : null
+  );
+  if (result.redirect) {
+    return NextResponse.redirect(new URL(result.redirect, req.url));
+  }
   return NextResponse.next();
 }
 

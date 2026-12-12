@@ -30,7 +30,9 @@ const authLimiter = rateLimit({
 // ── Auth / profiles ───────────────────────────────────────────────────────
 router.get("/health", (_req, res) => res.json({ data: { ok: true }, error: null }));
 router.get("/auth/me", requireAuth, h(authCtrl.me));
+router.post("/auth/register", authLimiter, h(authCtrl.registerPublic));
 router.post("/auth/register-student", authLimiter, requireAuth, requireRole("admin"), h(authCtrl.register));
+router.post("/auth/register-instructor", authLimiter, requireAuth, requireRole("admin"), h(authCtrl.registerInstructor));
 router.get("/students", requireAuth, h(authCtrl.students));
 router.get("/profiles", requireAuth, h(authCtrl.profiles));
 router.patch("/profile", requireAuth, h(authCtrl.updateMyProfile));

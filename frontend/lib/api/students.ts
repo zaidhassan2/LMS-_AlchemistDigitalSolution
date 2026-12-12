@@ -1,8 +1,12 @@
-import { apiDelay } from "./client";
+import { apiDelay, apiFetch } from "./client";
 import { db } from "./mock-db";
 import { Scope } from "./scope";
 import { Profile } from "@/lib/types";
-import { RegisterStudentInput } from "@/lib/validation/schemas";
+import {
+  RegisterInstructorInput,
+  RegisterStudentInput,
+} from "@/lib/validation/schemas";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 
 function initials(name: string): string {
   return name
@@ -71,8 +75,28 @@ export async function registerStudent(
   scope: Scope,
   input: RegisterStudentInput
 ): Promise<Profile> {
-  await apiDelay(450);
   if (scope.role !== "admin") throw new Error("Forbidden");
+
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{
+      data: { profile: Profile; temporary_password: string };
+    }>("/auth/register-student", {
+      method: "POST",
+      body: JSON.stringify({
+        full_name: input.full_name,
+        email: input.email,
+        phone: input.phone,
+        course_id: input.course_id,
+        batch_id: input.batch_id,
+        fee_plan: input.fee_plan,
+        instalments_count: input.instalments_count,
+        first_payment_pkr: input.first_payment_pkr,
+      }),
+    });
+    return res.data.profile;
+  }
+
+  await apiDelay(450);
 
   const course = db.courses.find((c) => c.id === input.course_id);
   const batch = db.batches.find((b) => b.id === input.batch_id);
@@ -136,4 +160,40 @@ export async function registerStudent(
   });
 
   return profile;
+}
+
+// Admin-only: create an instructor account. Real mode hits
+// POST /auth/register-instructor; mock mode appends to the demo store.
+export async function registerInstructor(
+  scope: Scope,
+  input: RegisterInstructorInput
+): Promise<{ profile: Profile; temporary_password: string }> {
+  if (scope.role !== "admin") throw new Error("Forbidden");
+
+  if (isSupabaseConfigured()) {
+    const res = await apiFetch<{
+      data: { profile: Profile; temporary_password: string };
+    }>("/auth/register-instructor", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+    return res.data;
+  }
+
+  await apiDelay(450);
+  const id = `prof-${Date.now().toString(36)}`;
+  const temporary_password = "Demo@1234";
+  const profile: Profile = {
+    id,
+    full_name: input.full_name,
+    email: input.email.toLowerCase(),
+    phone: input.phone,
+    role: "instructor",
+    avatar_initials: initials(input.full_name),
+    avatar_color: AVATAR_COLORS[db.profiles.length % AVATAR_COLORS.length],
+    city: "Lahore",
+    joined_at: "11 Dec 2026",
+  };
+  db.profiles.push(profile);
+  return { profile, temporary_password };
 }

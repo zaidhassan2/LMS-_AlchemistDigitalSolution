@@ -109,3 +109,35 @@ export const directMessageSchema = z.object({
     .min(1, "Write a message first.")
     .max(2000, "Message is too long."),
 });
+
+export const registerAccountSchema = z
+  .object({
+    full_name: z
+      .string()
+      .trim()
+      .min(3, "Full name must be at least 3 characters.")
+      .max(80, "Full name is too long."),
+    email: emailSchema,
+    phone: pakistanPhoneSchema,
+    password: z
+      .string()
+      .min(8, "Password must be at least 8 characters.")
+      .max(72, "Password is too long."),
+    confirm_password: z.string().min(1, "Confirm your password."),
+    role: z.enum(["student", "instructor"]),
+  })
+  .refine((v) => v.password === v.confirm_password, {
+    message: "Passwords do not match.",
+    path: ["confirm_password"],
+  });
+
+export const registerInstructorSchema = z.object({
+  full_name: z
+    .string()
+    .trim()
+    .min(3, "Full name must be at least 3 characters.")
+    .max(80, "Full name is too long."),
+  email: emailSchema,
+  phone: pakistanPhoneSchema,
+});
+export type RegisterInstructorInput = z.infer<typeof registerInstructorSchema>;
