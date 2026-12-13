@@ -127,6 +127,32 @@ export type TimelineBlock = {
   tone: "butter" | "electric" | "mint";
 };
 
+const EVENT_TONE: Record<string, TimelineBlock["tone"]> = {
+  live: "electric",
+  lab: "mint",
+  deadline: "butter",
+  review: "electric",
+};
+
+const fmtHour = (h: number) => `${String(Math.floor(h)).padStart(2, "0")}:00`;
+
+// Maps real schedule events into the HourTimeline block shape used by the
+// role dashboards. Sorted by start time, capped at 3 blocks.
+export function scheduleToTimelineBlocks(
+  events: import("@/lib/types").ScheduleEvent[]
+): TimelineBlock[] {
+  return [...events]
+    .sort((a, b) => a.start_hour - b.start_hour)
+    .slice(0, 3)
+    .map((e) => ({
+      id: e.id,
+      hour: fmtHour(e.start_hour),
+      title: e.title,
+      timeRange: `${fmtHour(e.start_hour)} – ${fmtHour(e.start_hour + e.duration_hours)} · ${e.room_label || e.kind}`,
+      tone: EVENT_TONE[e.kind] ?? "electric",
+    }));
+}
+
 export function HourTimeline({
   title,
   blocks,
@@ -134,7 +160,13 @@ export function HourTimeline({
   title: string;
   blocks: TimelineBlock[];
 }) {
-  const hours = ["11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
+  // Original 11:00–17:00 grid, extended only when a real event falls outside
+  // it — keeps the widget compact while never dropping scheduled items.
+  const baseHours = ["11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
+  const extraHours = blocks
+    .map((b) => b.hour)
+    .filter((h) => !baseHours.includes(h));
+  const hours = [...baseHours, ...extraHours].sort();
 
   return (
     <div>

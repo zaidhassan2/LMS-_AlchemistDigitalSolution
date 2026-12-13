@@ -9,31 +9,10 @@ import { StatRow, StatWidget, Widget } from "@/components/data/Widget";
 import { BarChartWidget } from "@/components/data/Charts";
 import { Button } from "@/components/ui/Button";
 import { StatusPill } from "@/components/ui/Badges";
-import { HourTimeline, TimelineBlock } from "@/components/domain/DashboardItems";
-
-const INSTRUCTOR_CLASSES: TimelineBlock[] = [
-  {
-    id: "ic-1",
-    hour: "11:00",
-    title: "UI/UX — Batch 03 Critique",
-    timeRange: "11:00 – 12:30 · Lab 2",
-    tone: "mint",
-  },
-  {
-    id: "ic-2",
-    hour: "15:00",
-    title: "Express API Office Hours",
-    timeRange: "15:00 – 16:00 · Portal Stream",
-    tone: "electric",
-  },
-  {
-    id: "ic-3",
-    hour: "17:00",
-    title: "Web Dev — Batch 04 Live Q&A",
-    timeRange: "17:00 – 18:30 · React Hooks",
-    tone: "butter",
-  },
-];
+import {
+  HourTimeline,
+  scheduleToTimelineBlocks,
+} from "@/components/domain/DashboardItems";
 
 export default function InstructorDashboardPage() {
   const router = useRouter();
@@ -45,10 +24,20 @@ export default function InstructorDashboardPage() {
     assignments,
     profiles,
     messages,
+    scheduleEvents,
     toGradeCount,
     unreadDirectMessagesCount,
     searchQuery,
   } = useAppStore();
+
+  // Today's real schedule events (already scoped to this instructor).
+  const todayDow = new Date().getDay();
+  const classBlocks = scheduleToTimelineBlocks(
+    scheduleEvents.filter((e) => e.day_index === todayDow)
+  );
+  const topBatch = [...batches].sort(
+    (a, b) => b.completion_pct - a.completion_pct
+  )[0];
 
   const myStudentCount = new Set(enrollments.map((e) => e.student_id)).size;
   const myPublishedCourses = courses.filter((c) => c.status === "Published").length;
@@ -80,7 +69,7 @@ export default function InstructorDashboardPage() {
       role="instructor"
       title="Instructor Dashboard"
       rightWidget={
-        <HourTimeline title="Today's classes" blocks={INSTRUCTOR_CLASSES} />
+        <HourTimeline title="Today's classes" blocks={classBlocks} />
       }
     >
       <StatRow>
@@ -114,9 +103,13 @@ export default function InstructorDashboardPage() {
         <div className="lg:col-span-5">
           <BarChartWidget
             title="Batch progress"
-            countText="4 cohorts"
+            countText={`${batches.length} cohorts`}
             data={batchBars}
-            footerText="Web Dev — Batch 04 leads at 80% module completion"
+            footerText={
+              topBatch
+                ? `${topBatch.name} leads at ${topBatch.completion_pct}% completion`
+                : "No batch data yet"
+            }
           />
         </div>
 

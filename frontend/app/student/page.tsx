@@ -1,10 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useMemo } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAppStore } from "@/lib/store";
-import * as analyticsApi from "@/lib/api/analytics";
 import { Widget } from "@/components/data/Widget";
 import { BarChartWidget, CapsuleBarChart, CapsuleWeek } from "@/components/data/Charts";
 import { StatusPill } from "@/components/ui/Badges";
@@ -12,33 +11,19 @@ import {
   AnnouncementCard,
   CourseRow,
   HourTimeline,
-  TimelineBlock,
+  scheduleToTimelineBlocks,
 } from "@/components/domain/DashboardItems";
+
 type PerfDatum = { label: string; score: number; isBest?: boolean };
 
-const TODAY_TIMELINE: TimelineBlock[] = [
-  {
-    id: "tl-1",
-    hour: "11:00",
-    title: "Express Routing Lab Recording",
-    timeRange: "11:00 – 12:00 · Completed",
-    tone: "mint",
-  },
-  {
-    id: "tl-2",
-    hour: "14:00",
-    title: "Assignment 01: Attendance API Due",
-    timeRange: "14:00 – 15:00 · Web Dev — Batch 04",
-    tone: "electric",
-  },
-  {
-    id: "tl-3",
-    hour: "16:00",
-    title: "React Hooks Live Q&A Prep",
-    timeRange: "16:00 – 17:00 · Live class at 7 PM",
-    tone: "butter",
-  },
-];
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+// Matches the "13 Dec 2026" format the API returns for completed_at /
+// submitted_at so real activity can be bucketed into the week chart.
+function dayKey(d: Date): string {
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
 
 export default function StudentDashboardPage() {
   const {
@@ -46,6 +31,10 @@ export default function StudentDashboardPage() {
     courses,
     lessons,
     announcements,
+    submissions,
+    assignments,
+    lessonProgress,
+    scheduleEvents,
     currentProfile,
     announcementCardDismissed,
     dismissAnnouncementCard,
@@ -53,13 +42,74 @@ export default function StudentDashboardPage() {
     scope,
   } = useAppStore();
 
-  const [perfData, setPerfData] = useState<PerfDatum[]>([]);
-  const [timeWeeks, setTimeWeeks] = useState<CapsuleWeek[]>([]);
+  // Today's real schedule events (already scoped to this student).
+  const todayDow = new Date().getDay();
+  const todayBlocks = scheduleToTimelineBlocks(
+    scheduleEvents.filter((e) => e.day_index === todayDow)
+  );
 
-  useEffect(() => {
-    analyticsApi.getLessonPerformance().then(setPerfData).catch(() => {});
-    analyticsApi.getTimeSpentWeeks().then(setTimeWeeks).catch(() => {});
-  }, []);
+  // Lesson performance = average graded score (%) per assignment.
+  const perfData = useMemo<PerfDatum[]>(() => {
+    const byAsg = new Map<string, { sum: number; n: number }>();
+    for (const s of submissions) {
+      if (s.status !== "graded" || typeof s.score !== "number") continue;
+      const asg = assignments.find((a) => a.id === s.assignment_id);
+      const max = asg?.max_score ?? 10;
+      const agg = byAsg.get(s.assignment_id) ?? { sum: 0, n: 0 };
+      agg.sum += (s.score / Math.max(1, max)) * 100;
+      agg.n += 1;
+      byAsg.set(s.assignment_id, agg);
+    }
+    const rows = [...byAsg.entries()]
+      .slice(0, 6)
+      .map(([id, v]) => {
+        const title =
+          assignments.find((a) => a.id === id)?.title ?? "Assessment";
+        return {
+          id,
+          label: title.length > 13 ? `${title.slice(0, 12)}…` : title,
+          score: Math.round(v.sum / v.n),
+        };
+      });
+    const best = Math.max(0, ...rows.map((r) => r.score));
+    return rows.map((r) => ({
+      label: r.label,
+      score: r.score,
+      isBest: r.score === best && best > 0,
+    }));
+  }, [submissions, assignments]);
+
+  // Time-spent chart repurposed as real weekly activity: lessons completed,
+  // assignments and quizzes submitted per day over the last 7 days.
+  const timeWeeks = useMemo<CapsuleWeek[]>(() => {
+    const days = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date();
+      d.setDate(d.getDate() - (6 - i));
+      return { date: d, key: dayKey(d), day: DAY_NAMES[d.getDay()] };
+    });
+    const counts = days.map(() => ({ video: 0, assignments: 0, quizzes: 0 }));
+    const idxFor = (dateStr?: string) =>
+      days.findIndex((d) => d.key === dateStr);
+    for (const p of lessonProgress) {
+      if (p.status !== "completed" || !p.completed_at) continue;
+      const i = idxFor(p.completed_at);
+      if (i >= 0) counts[i].video += 1;
+    }
+    for (const s of submissions) {
+      if (!s.submitted_at) continue;
+      const i = idxFor(s.submitted_at);
+      if (i < 0) continue;
+      const kind = assignments.find((a) => a.id === s.assignment_id)?.kind;
+      if (kind === "quiz") counts[i].quizzes += 1;
+      else counts[i].assignments += 1;
+    }
+    return [
+      {
+        monthLabel: days[6].date.toLocaleString("en", { month: "short" }),
+        days: days.map((d, i) => ({ day: d.day, ...counts[i] })),
+      },
+    ];
+  }, [lessonProgress, submissions, assignments]);
 
   // Enrollments are already scoped to the signed-in student by the service.
   const studentEnrollments = enrollments.filter((e) => {
@@ -78,6 +128,11 @@ export default function StudentDashboardPage() {
 
   const unreadAnnouncements = announcements.filter((a) => !a.is_read).slice(0, 3);
 
+  // Featured card shows the latest real announcement (unread first).
+  const featuredAnn =
+    announcements.find((a) => !a.is_read) ?? announcements[0];
+  const showAnnouncementCard = !announcementCardDismissed && Boolean(featuredAnn);
+
   const getStartLessonHref = (courseId: string) => {
     const firstLesson = lessons.find((l) => l.course_id === courseId);
     return firstLesson
@@ -93,8 +148,8 @@ export default function StudentDashboardPage() {
       title={`Let's pick up where you left off, ${firstName}`}
       rightWidget={
         <HourTimeline
-          title="Today's activity · 11 December"
-          blocks={TODAY_TIMELINE}
+          title="Today's activity"
+          blocks={todayBlocks}
         />
       }
     >
@@ -115,9 +170,7 @@ export default function StudentDashboardPage() {
           countText={`${studentEnrollments.length} results`}
           actionLabel="View all"
           actionHref="/student/classes"
-          className={
-            announcementCardDismissed ? "lg:col-span-12" : "lg:col-span-8"
-          }
+          className={showAnnouncementCard ? "lg:col-span-8" : "lg:col-span-12"}
         >
           <div className="space-y-2.5">
             {studentEnrollments.length === 0 ? (
@@ -144,13 +197,13 @@ export default function StudentDashboardPage() {
           </div>
         </Widget>
 
-        {!announcementCardDismissed && (
+        {showAnnouncementCard && featuredAnn && (
           <div className="lg:col-span-4">
             <AnnouncementCard
-              tag="LIVE CLASS"
-              title="React hooks Q&A today, 7:00 PM"
+              tag="ANNOUNCEMENT"
+              title={featuredAnn.title}
               ctaHref="/student/messages"
-              ctaLabel="Join link"
+              ctaLabel="View"
               onDismiss={dismissAnnouncementCard}
             />
           </div>
