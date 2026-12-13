@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/Button";
 import { Assignment, QuizQuestion } from "@/lib/types";
 import { useAppStore } from "@/lib/store";
 import { submitQuizAttempt } from "@/lib/api/submissions";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
 
 export function QuizModal({
   open,
@@ -20,7 +19,7 @@ export function QuizModal({
   assignment: Assignment | null;
   questions: QuizQuestion[];
 }) {
-  const { submitAssignment, scope, refresh, pushToast } = useAppStore();
+  const { scope, refresh, pushToast } = useAppStore();
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -48,35 +47,19 @@ export function QuizModal({
   const answeredCount = Object.keys(answers).length;
   const allAnswered = answeredCount === questions.length;
 
-  const computeScore = () => {
-    let score = 0;
-    for (const q of questions) {
-      if (answers[q.id] === q.correct_index) score += q.marks;
-    }
-    return score;
-  };
-
   const handleSubmit = async () => {
     if (submitting || !allAnswered) return;
     setSubmitting(true);
-    if (isSupabaseConfigured()) {
-      try {
-        const res = await submitQuizAttempt(scope, assignment.id, answers);
-        setResult({ score: res.score, passed: res.passed });
-        void refresh();
-      } catch (e) {
-        setResult(null);
-        pushToast(e instanceof Error ? e.message : "Quiz submission failed.", "rose");
-      } finally {
-        setSubmitting(false);
-      }
-      return;
+    try {
+      const res = await submitQuizAttempt(scope, assignment.id, answers);
+      setResult({ score: res.score, passed: res.passed });
+      void refresh();
+    } catch (e) {
+      setResult(null);
+      pushToast(e instanceof Error ? e.message : "Quiz submission failed.", "rose");
+    } finally {
+      setSubmitting(false);
     }
-    const score = computeScore();
-    const passed = score >= assignment.pass_mark;
-    submitAssignment(assignment.id, { answers });
-    setResult({ score, passed });
-    setSubmitting(false);
   };
 
   return (

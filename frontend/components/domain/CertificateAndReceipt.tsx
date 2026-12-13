@@ -17,10 +17,7 @@ import {
   Payment,
   Profile,
 } from "@/lib/types";
-import {
-  listPublicCertificateCodes,
-  verifyCertificate,
-} from "@/lib/api/certificates";
+import { verifyCertificate } from "@/lib/api/certificates";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/FormControls";
 import { StatusPill } from "@/components/ui/Badges";
@@ -40,11 +37,6 @@ export function VerifyForm({
   const [checked, setChecked] = useState(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<Certificate | null>(null);
-  const [sampleCodes, setSampleCodes] = useState<string[]>([]);
-
-  useEffect(() => {
-    listPublicCertificateCodes().then(setSampleCodes).catch(() => {});
-  }, []);
 
   const handleLookup = async (raw: string) => {
     const cleaned = raw.trim().toUpperCase();
@@ -116,23 +108,10 @@ export function VerifyForm({
           </Button>
         </form>
 
-        <div className="flex flex-wrap items-center gap-2 text-[14px] text-text">
-          <span className="font-medium text-muted">Sample IDs:</span>
-          {sampleCodes.map((code) => (
-            <button
-              key={code}
-              type="button"
-              onClick={() => {
-                setQuery(code);
-                setError("");
-                void handleLookup(code);
-              }}
-              className="rounded-pill bg-surface border border-line px-3.5 py-1.5 text-[14px] font-semibold text-ink hover:border-electric hover:text-electric transition-colors"
-            >
-              {code}
-            </button>
-          ))}
-        </div>
+        <p className="text-[14px] text-muted">
+          Enter the certificate ID printed on your completion certificate
+          (format FGL-YYYY-NNNN).
+        </p>
       </div>
 
       {/* Right 5 columns: real academy photo + live Verified preview card */}

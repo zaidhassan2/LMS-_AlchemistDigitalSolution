@@ -6,10 +6,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { Role } from "@/lib/types";
-import { DEMO_CREDENTIALS } from "@/lib/auth/demo";
 import { loginSchema } from "@/lib/validation/schemas";
 import * as authApi from "@/lib/api/auth";
-import { SegmentedControl } from "@/components/ui/Tabs";
 import { Input } from "@/components/ui/FormControls";
 import { Button } from "@/components/ui/Button";
 
@@ -23,31 +21,14 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const SHOW_DEMO = process.env.NEXT_PUBLIC_SHOW_DEMO_LOGINS === "true";
-
   const [role, setRole] = useState<Role>("student");
-  const [email, setEmail] = useState(
-    SHOW_DEMO ? DEMO_CREDENTIALS.student.email : ""
-  );
-  const [password, setPassword] = useState(
-    SHOW_DEMO ? DEMO_CREDENTIALS.student.password : ""
-  );
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-
-  const handleRoleSwitch = (nextRole: Role) => {
-    setRole(nextRole);
-    if (SHOW_DEMO) {
-      setEmail(DEMO_CREDENTIALS[nextRole].email);
-      setPassword(DEMO_CREDENTIALS[nextRole].password);
-    }
-    setEmailError("");
-    setPasswordError("");
-    setFormError("");
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -145,23 +126,9 @@ function LoginForm() {
                 Sign in to portal
               </h2>
               <p className="text-[15px] text-muted mt-1">
-                {SHOW_DEMO
-                  ? "Switch role below to pre-fill demo credentials."
-                  : "Enter the email and password for your account."}
+                Enter the email and password for your account.
               </p>
             </div>
-
-            {SHOW_DEMO && (
-              <SegmentedControl
-                value={role}
-                onChange={handleRoleSwitch}
-                options={[
-                  { value: "student", label: "Student" },
-                  { value: "instructor", label: "Instructor" },
-                  { value: "admin", label: "Admin" },
-                ]}
-              />
-            )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <Input
@@ -213,11 +180,7 @@ function LoginForm() {
                 size="lg"
                 disabled={submitting}
               >
-                {submitting
-                  ? "Signing in…"
-                  : SHOW_DEMO
-                  ? `Sign in as ${role}`
-                  : "Sign in"}
+                {submitting ? "Signing in…" : "Sign in"}
               </Button>
             </form>
           </div>
@@ -231,7 +194,7 @@ function LoginForm() {
                 Create account
               </Link>
               <Link
-                href="/verify/FGL-2026-0418"
+                href="/verify"
                 className="font-semibold text-electric hover:underline"
               >
                 Verify a certificate

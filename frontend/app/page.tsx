@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { CheckCircle2, X } from "lucide-react";
@@ -78,29 +78,61 @@ const BATCH_STEPS = [
 
 type Catalog = Awaited<ReturnType<typeof analyticsApi.getPublicCatalog>>;
 
+type TrackTile = { title: string; description: string; courseId: string };
+type LearningTrack = { id: string; label: string; tiles: TrackTile[] };
+
+const TRACK_ORDER: { id: CourseCategory; label: string }[] = [
+  { id: "Development", label: "Development" },
+  { id: "Design", label: "Design" },
+  { id: "Data", label: "Data" },
+  { id: "Security", label: "Security" },
+];
+
 export default function LandingPage() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [catalogError, setCatalogError] = useState(false);
+  const [catalogNonce, setCatalogNonce] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
+    setCatalogError(false);
     analyticsApi
       .getPublicCatalog()
-      .then(setCatalog)
-      .catch(() => setCatalog(null));
-  }, []);
+      .then((c) => {
+        if (!cancelled) setCatalog(c);
+      })
+      .catch(() => {
+        if (!cancelled) setCatalogError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [catalogNonce]);
 
   const COURSES = catalog?.courses ?? [];
-  const LEARNING_TRACKS = catalog?.tracks ?? [];
   const MODULES = catalog?.modules ?? [];
   const LESSONS = catalog?.lessons ?? [];
   const INSTRUCTORS = catalog?.instructors ?? [];
-  const ACADEMY_STATS = catalog?.stats ?? {
-    activeStudents: 0,
-    publishedCourses: 0,
-    avgBatchCompletion: 0,
-    activeBatchesCount: 0,
-    basePendingDuesPkr: 0,
-    baseInstructorToGradeCount: 0,
-  };
+  const nextBatchDate = useMemo(() => {
+    const dates = COURSES.map((c) => c.next_batch_date).filter(Boolean);
+    return dates.length ? dates.sort()[0] : "";
+  }, [COURSES]);
+
+  // Learning tracks are derived from the real published catalog — one track
+  // per course category, tiles are the actual courses in that category.
+  const LEARNING_TRACKS: LearningTrack[] = useMemo(
+    () =>
+      TRACK_ORDER.map((t) => ({
+        id: t.id,
+        label: t.label,
+        tiles: COURSES.filter((c) => c.category === t.id).map((c) => ({
+          title: c.title,
+          description: `${c.duration_label} · ${c.modules_count} modules · next batch ${c.next_batch_date}`,
+          courseId: c.id,
+        })),
+      })).filter((t) => t.tiles.length > 0),
+    [COURSES]
+  );
 
   const [categoryFilter, setCategoryFilter] = useState<"All" | CourseCategory>(
     "All"
@@ -117,10 +149,10 @@ export default function LandingPage() {
 
   useEffect(() => {
     if (catalog && !leadCourse) setLeadCourse(catalog.courses[0]?.id ?? "");
-    if (catalog && !activeTrackId) {
-      setActiveTrackId(catalog.tracks[0]?.id ?? "");
+    if (catalog && !activeTrackId && LEARNING_TRACKS.length) {
+      setActiveTrackId(LEARNING_TRACKS[0].id);
     }
-  }, [catalog, leadCourse, activeTrackId]);
+  }, [catalog, leadCourse, activeTrackId, LEARNING_TRACKS]);
 
   const filteredCourses = COURSES.filter((c) => {
     if (categoryFilter !== "All" && c.category !== categoryFilter) {
@@ -171,18 +203,36 @@ export default function LandingPage() {
     return (
       <LandingFrame>
         <LandingNav />
-        <div className="rounded-panel bg-graphite p-10 sm:p-14 space-y-4">
-          <div className="h-10 w-2/3 rounded-pill bg-white/10 animate-pulse" />
-          <div className="h-6 w-1/2 rounded-pill bg-white/10 animate-pulse" />
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-6">
-            {[0, 1, 2].map((i) => (
-              <div
-                key={i}
-                className="h-40 rounded-panel bg-white/10 animate-pulse"
-              />
-            ))}
+        {catalogError ? (
+          <div className="rounded-panel bg-graphite p-10 sm:p-14 text-center space-y-4">
+            <h1 className="font-display text-[22px] font-bold text-white">
+              Could not load the course catalog
+            </h1>
+            <p className="text-[15px] text-white/70">
+              Please check your connection and try again.
+            </p>
+            <button
+              type="button"
+              onClick={() => setCatalogNonce((n) => n + 1)}
+              className="inline-flex items-center justify-center rounded-pill bg-volt text-ink px-6 py-2.5 text-[14px] font-bold hover:opacity-95"
+            >
+              Retry
+            </button>
           </div>
-        </div>
+        ) : (
+          <div className="rounded-panel bg-graphite p-10 sm:p-14 space-y-4">
+            <div className="h-10 w-2/3 rounded-pill bg-white/10 animate-pulse" />
+            <div className="h-6 w-1/2 rounded-pill bg-white/10 animate-pulse" />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-6">
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="h-40 rounded-panel bg-white/10 animate-pulse"
+                />
+              ))}
+            </div>
+          </div>
+        )}
       </LandingFrame>
     );
   }
@@ -201,7 +251,9 @@ export default function LandingPage() {
           {/* Left 7 cols */}
           <div className="lg:col-span-7 space-y-6">
             <span className="inline-flex items-center rounded-pill bg-volt text-ink px-4 py-1.5 text-[14px] font-bold tracking-[0.04em]">
-              ENROLMENT OPEN · BATCH 05 STARTS 05 JAN 2027
+              {nextBatchDate
+                ? `ENROLMENT OPEN · NEXT BATCH STARTS ${nextBatchDate.toUpperCase()}`
+                : "ENROLMENT OPEN"}
             </span>
 
             <h1 className="font-display font-bold text-[clamp(2.25rem,4.6vw+0.75rem,4.75rem)] leading-[1.02] tracking-[-0.02em] text-white">
@@ -254,19 +306,19 @@ export default function LandingPage() {
               <div>
                 <div className="inline-flex items-center gap-2 rounded-pill bg-surface border border-line px-3.5 py-1.5 text-[14px] font-bold text-ink shadow-subtle mb-4">
                   <span className="w-2.5 h-2.5 rounded-pill bg-mint shrink-0" />
-                  <span>Receipt FGL-R-1182 · PKR 15,000 · Paid</span>
+                  <span>Fees &amp; receipts in one place</span>
                 </div>
 
                 <div className="flex items-center gap-3 pb-4 border-b border-line">
                   <span className="w-11 h-11 rounded-pill bg-electric text-white text-[14px] font-bold inline-flex items-center justify-center shrink-0">
-                    HR
+                    FL
                   </span>
                   <div>
                     <p className="font-heading text-[16px] font-semibold text-ink">
-                      Hamza Rauf
+                      Student dashboard
                     </p>
                     <p className="text-[14px] text-muted">
-                      Web Dev — Batch 04
+                      Progress across your enrolled courses
                     </p>
                   </div>
                 </div>
@@ -364,7 +416,7 @@ export default function LandingPage() {
                 01 — Courses
               </p>
               <h2 className="font-display font-semibold text-[clamp(1.75rem,3vw,2.75rem)] leading-tight text-ink">
-                Structured tracks for Batch 05
+                Structured tracks for every cohort
               </h2>
             </div>
 
@@ -418,6 +470,7 @@ export default function LandingPage() {
       </section>
 
       {/* 4. "02 — Learning tracks" — --canvas block */}
+      {LEARNING_TRACKS.length > 0 && (
       <section className="rounded-panel bg-canvas p-6 sm:p-10 lg:p-12">
         <div className="mx-auto max-w-[1280px] space-y-6">
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
@@ -464,6 +517,7 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* 5. "03 — How a batch runs" — full --ink block with real weighted time track */}
       <section
@@ -532,31 +586,17 @@ export default function LandingPage() {
             </div>
           </div>
 
-          {/* Volt stat pills */}
+          {/* Catalog stat pills — real counts from /public/catalog */}
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <span className="rounded-pill bg-volt text-ink px-5 py-2 font-display text-[15px] font-bold">
-              {ACADEMY_STATS.activeStudents} students
+              {COURSES.length} courses
             </span>
             <span className="rounded-pill bg-volt text-ink px-5 py-2 font-display text-[15px] font-bold">
-              {ACADEMY_STATS.avgBatchCompletion}% average completion
+              {MODULES.length} modules
             </span>
             <span className="rounded-pill bg-volt text-ink px-5 py-2 font-display text-[15px] font-bold">
-              {ACADEMY_STATS.activeBatchesCount} active batches
+              {INSTRUCTORS.length} instructors
             </span>
-          </div>
-
-          {/* Local hiring partner wordmarks (high contrast >=4.5:1 on --ink) */}
-          <div className="pt-5 border-t border-white/15">
-            <p className="text-[14px] uppercase tracking-[0.06em] font-semibold text-white/75 mb-4">
-              Graduates hired by teams at
-            </p>
-            <div className="flex flex-wrap items-center gap-x-8 gap-y-3 font-display text-[17px] font-semibold text-white/70">
-              <span>Kodecraft Labs</span>
-              <span>Saffron Digital</span>
-              <span>Indus Cloudworks</span>
-              <span>Tessera Studio</span>
-              <span>Ravi Systems</span>
-            </div>
           </div>
         </div>
       </section>
@@ -580,7 +620,7 @@ export default function LandingPage() {
                   Enter a certificate ID to check completion standing, batch
                   date, and issuing instructor, or{" "}
                   <Link
-                    href="/verify/FGL-2026-0418"
+                    href="/verify"
                     className="font-semibold text-electric hover:underline"
                   >
                     open the standalone verifier →
@@ -622,7 +662,8 @@ export default function LandingPage() {
                 </div>
                 <p className="text-[16px] text-text">
                   Thanks, <strong>{leadName}</strong>. Our front desk will reach
-                  out to <strong>{leadPhone}</strong> with Batch 05 timings.
+                  out to <strong>{leadPhone}</strong> with the next batch
+                  timings.
                 </p>
                 <button
                   type="button"
@@ -646,7 +687,7 @@ export default function LandingPage() {
                     label="Full name"
                     value={leadName}
                     onChange={(e) => setLeadName(e.target.value)}
-                    placeholder="e.g. Hamza Rauf"
+                    placeholder="Your full name"
                   />
                   <Input
                     label="Phone number"
@@ -719,7 +760,7 @@ export default function LandingPage() {
                 How a batch runs
               </a>
               <Link
-                href="/verify/FGL-2026-0418"
+                href="/verify"
                 className="block text-white/80 hover:text-volt"
               >
                 Verify certificate
@@ -735,22 +776,10 @@ export default function LandingPage() {
                 Sign in
               </Link>
               <Link
-                href="/student"
+                href="/register"
                 className="block text-white/80 hover:text-volt"
               >
-                Student demo
-              </Link>
-              <Link
-                href="/instructor"
-                className="block text-white/80 hover:text-volt"
-              >
-                Instructor demo
-              </Link>
-              <Link
-                href="/admin"
-                className="block text-white/80 hover:text-volt"
-              >
-                Admin demo
+                Create student account
               </Link>
             </div>
           </div>

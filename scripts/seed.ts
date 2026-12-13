@@ -12,10 +12,24 @@ import { createClient } from "@supabase/supabase-js";
 
 const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const password = process.env.SEED_PASSWORD ?? "Forgeline@2026";
+// SEED_PASSWORD must come from the environment — never hard-code or default.
+const password = process.env.SEED_PASSWORD;
+const force = process.argv.includes("--force");
+
+if (process.env.NODE_ENV === "production" && !force) {
+  console.error(
+    "Refusing to seed: NODE_ENV=production. Re-run with --force if you " +
+      "really intend to write seed data to the production database."
+  );
+  process.exit(1);
+}
 
 if (!url || !serviceKey) {
   console.error("Missing SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY");
+  process.exit(1);
+}
+if (!password) {
+  console.error("Missing SEED_PASSWORD — set it in the environment.");
   process.exit(1);
 }
 
@@ -57,6 +71,10 @@ async function main() {
   const student2 = await ensureUser("mahnoor.khalid@forgeline.test", "Mahnoor Khalid", "student");
   const student3 = await ensureUser("usman.ali@forgeline.test", "Usman Ali", "student");
   const student4 = await ensureUser("hira.shah@forgeline.test", "Hira Shah", "student");
+  const student5 = await ensureUser("awais.khan@forgeline.test", "Awais Khan", "student");
+  const student6 = await ensureUser("sana.iqbal@forgeline.test", "Sana Iqbal", "student");
+  const student7 = await ensureUser("bilal.hussain@forgeline.test", "Bilal Hussain", "student");
+  const student8 = await ensureUser("zara.ahmed@forgeline.test", "Zara Ahmed", "student");
   console.log("users ready");
 
   // ---- Profiles -------------------------------------------------------------
@@ -68,6 +86,10 @@ async function main() {
     { id: student2, full_name: "Mahnoor Khalid", email: "mahnoor.khalid@forgeline.test", phone: "+92 301 5550101", role: "student", avatar_initials: "MK", avatar_color: "#63CFF2", city: "Lahore", joined_at: d(-85) },
     { id: student3, full_name: "Usman Ali", email: "usman.ali@forgeline.test", phone: "+92 302 5550202", role: "student", avatar_initials: "UA", avatar_color: "#C99A00", city: "Faisalabad", joined_at: d(-80) },
     { id: student4, full_name: "Hira Shah", email: "hira.shah@forgeline.test", phone: "+92 303 5550303", role: "student", avatar_initials: "HS", avatar_color: "#1F9D55", city: "Lahore", joined_at: d(-75) },
+    { id: student5, full_name: "Awais Khan", email: "awais.khan@forgeline.test", phone: "+92 304 5550404", role: "student", avatar_initials: "AK", avatar_color: "#E0435E", city: "Lahore", joined_at: d(-70) },
+    { id: student6, full_name: "Sana Iqbal", email: "sana.iqbal@forgeline.test", phone: "+92 305 5550505", role: "student", avatar_initials: "SI", avatar_color: "#63CFF2", city: "Rawalpindi", joined_at: d(-65) },
+    { id: student7, full_name: "Bilal Hussain", email: "bilal.hussain@forgeline.test", phone: "+92 306 5550606", role: "student", avatar_initials: "BH", avatar_color: "#C99A00", city: "Multan", joined_at: d(-60) },
+    { id: student8, full_name: "Zara Ahmed", email: "zara.ahmed@forgeline.test", phone: "+92 307 5550707", role: "student", avatar_initials: "ZA", avatar_color: "#1F9D55", city: "Karachi", joined_at: d(-55) },
   ];
   const { error: pErr } = await sb.from("profiles").upsert(profiles, { onConflict: "id" });
   if (pErr) throw new Error(`profiles: ${pErr.message}`);
@@ -115,6 +137,8 @@ async function main() {
     { student_id: student3, batch_id: batchIds.data, course_id: courseId["data-analytics"], enrolled_at: d(-50), progress_pct: 55, lessons_completed: 12, lessons_total: 22, level: "beginner", attendance_pct: 80, fee_plan: "full_paid", status: "active" },
     { student_id: student4, batch_id: batchIds.uiux, course_id: courseId["ui-ux-design"], enrolled_at: d(-60), progress_pct: 70, lessons_completed: 17, lessons_total: 25, level: "intermediate", attendance_pct: 86, fee_plan: "pending", status: "active" },
     { student_id: student2, batch_id: batchIds.uiux, course_id: courseId["ui-ux-design"], enrolled_at: d(-58), progress_pct: 40, lessons_completed: 10, lessons_total: 25, level: "beginner", attendance_pct: 78, fee_plan: "pending", status: "active" },
+    { student_id: student5, batch_id: batchIds.mern, course_id: courseId["mern-stack"], enrolled_at: d(-40), progress_pct: 30, lessons_completed: 2, lessons_total: 30, level: "beginner", attendance_pct: 90, fee_plan: "installment", status: "active" },
+    { student_id: student6, batch_id: batchIds.uiux, course_id: courseId["ui-ux-design"], enrolled_at: d(-35), progress_pct: 20, lessons_completed: 1, lessons_total: 25, level: "beginner", attendance_pct: 85, fee_plan: "full_paid", status: "active" },
   ];
   const { error: eErr } = await sb.from("enrollments").upsert(enrollments, { onConflict: "student_id,course_id" });
   if (eErr) throw new Error(`enrollments: ${eErr.message}`);
@@ -177,6 +201,28 @@ async function main() {
   );
   if (lErr) throw new Error(`lessons: ${lErr.message}`);
   console.log("modules + lessons ready");
+
+  // Recompute enrollments.lessons_total from the real seeded lessons, and
+  // keep lessons_completed / progress_pct consistent with it.
+  const lessonCountByCourse = new Map<string, number>();
+  for (const l of lessonDefs) {
+    const cid = courseId[l.course as keyof typeof courseId];
+    lessonCountByCourse.set(cid, (lessonCountByCourse.get(cid) ?? 0) + 1);
+  }
+  const fixedEnrollments = enrollments.map((e) => {
+    const total = lessonCountByCourse.get(e.course_id) ?? e.lessons_total;
+    const completed = Math.min(e.lessons_completed, total);
+    return {
+      ...e,
+      lessons_total: total,
+      lessons_completed: completed,
+      progress_pct: total > 0 ? Math.round((completed / total) * 100) : 0,
+    };
+  });
+  const { error: eErr2 } = await sb
+    .from("enrollments")
+    .upsert(fixedEnrollments, { onConflict: "student_id,course_id" });
+  if (eErr2) throw new Error(`enrollments recompute: ${eErr2.message}`);
 
   // ---- Lesson resources (metadata; real files uploaded by instructor later) ----
   const resources = [

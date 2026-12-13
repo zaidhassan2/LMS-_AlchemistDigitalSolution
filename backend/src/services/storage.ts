@@ -122,6 +122,25 @@ export function verifyLocalSignature(
   return resolved;
 }
 
+// Confirm a direct-to-Storage upload actually landed before the DB write.
+export async function objectExists(
+  bucket: Bucket,
+  objectPath: string
+): Promise<boolean> {
+  if (config.storageMode === "local") {
+    const p = path.resolve(LOCAL_ROOT, bucket, objectPath);
+    return p.startsWith(LOCAL_ROOT) && fs.existsSync(p);
+  }
+  const dir = path.posix.dirname(objectPath);
+  const base = path.posix.basename(objectPath);
+  const { data, error } = await serviceClient.storage.from(bucket).list(dir, {
+    limit: 100,
+    search: base,
+  });
+  if (error) return false;
+  return (data ?? []).some((o) => o.name === base);
+}
+
 // Sanitize an uploaded filename → safe basename + lowercase ext.
 export function sanitizeFilename(name: string): { base: string; ext: string } {
   const cleaned = name.replace(/[^\w.\-]+/g, "_").replace(/^\.+/, "").slice(-80);

@@ -5,7 +5,6 @@ import { ExternalLink, FileArchive } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAppStore } from "@/lib/store";
 import { submissionFileUrl } from "@/lib/api/submissions";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { gradeSchema } from "@/lib/validation/lessons";
 import { Widget } from "@/components/data/Widget";
 import { Button } from "@/components/ui/Button";
@@ -247,10 +246,6 @@ export default function InstructorGradingPage() {
                   <button
                     type="button"
                     onClick={async () => {
-                      if (!isSupabaseConfigured()) {
-                        pushToast(`File: ${activeSub.file_name}`, "electric");
-                        return;
-                      }
                       try {
                         const url = await submissionFileUrl(scope, activeSub.id);
                         window.open(url, "_blank", "noopener");

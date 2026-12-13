@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { Input, Select, Textarea } from "@/components/ui/FormControls";
 import { Modal } from "@/components/ui/Overlays";
 import { ReceiptView } from "@/components/domain/CertificateAndReceipt";
+import { NotEnrolledNotice } from "@/components/domain/NotEnrolledNotice";
 import * as feesApi from "@/lib/api/fees";
 import { formatPKR } from "@/lib/utils";
 
@@ -18,6 +19,7 @@ export default function StudentFeesPage() {
   const {
     payments,
     batches,
+    enrollments,
     currentProfile,
     scope,
     searchQuery,
@@ -179,6 +181,7 @@ export default function StudentFeesPage() {
 
   return (
     <AppShell role="student" title="Fees & Payments">
+      {enrollments.length === 0 && <NotEnrolledNotice />}
       <StatRow>
         <StatWidget label="Total due" value={formatPKR(totalDue)} />
         <StatWidget label="Total paid" value={formatPKR(totalPaid)} />

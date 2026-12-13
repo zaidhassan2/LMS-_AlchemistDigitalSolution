@@ -20,8 +20,9 @@ import {
   X,
 } from "lucide-react";
 import { useAppStore } from "@/lib/store";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
 import * as coursesApi from "@/lib/api/courses";
+import * as lessonsApi from "@/lib/api/lessons";
+import * as resourcesApi from "@/lib/api/resources";
 import { Lesson, LessonResource, LessonType, Course } from "@/lib/types";
 import { Widget } from "@/components/data/Widget";
 import { Button } from "@/components/ui/Button";
@@ -73,18 +74,54 @@ export function CourseBuilderView({
     deleteLesson,
     reorderLesson,
     moveLesson,
-    uploadLessonVideo,
     createModule,
     renameModule,
     deleteModule,
     reorderModule,
-    attachResource,
     removeResource,
     createCourse,
     updateCourse,
     scope,
     refresh,
+    pushToast,
   } = useAppStore();
+
+  // Direct-to-Storage uploads run with a real progress indicator — they are
+  // awaited here (not via the fire-and-forget store actions) so failures and
+  // progress are visible in the builder.
+  const [uploads, setUploads] = useState<
+    Record<string, { label: string; pct: number }>
+  >({});
+
+  const trackUpload = (
+    key: string,
+    label: string,
+    fn: (onProgress: (pct: number) => void) => Promise<unknown>
+  ) => {
+    setUploads((u) => ({ ...u, [key]: { label, pct: 0 } }));
+    fn((pct) =>
+      setUploads((u) =>
+        u[key] ? { ...u, [key]: { ...u[key], pct } } : u
+      )
+    )
+      .then(() => pushToast(`${label} uploaded.`, "mint"))
+      .catch((err) =>
+        pushToast(
+          err instanceof Error && err.message
+            ? err.message
+            : "Upload failed. Please try again.",
+          "rose"
+        )
+      )
+      .finally(async () => {
+        setUploads((u) => {
+          const next = { ...u };
+          delete next[key];
+          return next;
+        });
+        await refresh();
+      });
+  };
 
   const [selectedCourseId, setSelectedCourseId] = useState(
     courses[1]?.id ?? courses[0]?.id ?? ""
@@ -262,15 +299,24 @@ export function CourseBuilderView({
         // url already saved via updateLesson above
       }
       if (videoFile) {
-        uploadLessonVideo(editingLesson.id, videoFile);
+        trackUpload(`video-${editingLesson.id}`, "Lesson video", (onProgress) =>
+          lessonsApi.uploadLessonVideo(scope, editingLesson.id, videoFile, onProgress)
+        );
       }
       if (resourceFile) {
-        attachResource(editingLesson.id, {
-          label: resourceFile.name,
-          file_type: fileTypeFromName(resourceFile.name),
-          size: formatBytes(resourceFile.size),
-          file: resourceFile,
-        });
+        trackUpload(`res-${editingLesson.id}`, "Lesson resource", (onProgress) =>
+          resourcesApi.attachResource(
+            scope,
+            editingLesson.id,
+            {
+              label: resourceFile.name,
+              file_type: fileTypeFromName(resourceFile.name),
+              size: formatBytes(resourceFile.size),
+              file: resourceFile,
+            },
+            onProgress
+          )
+        );
       }
     } else {
       addLesson({
@@ -319,14 +365,25 @@ export function CourseBuilderView({
     );
     if (!created) return;
     pendingExtrasRef.current = null;
-    if (pending.videoFile) uploadLessonVideo(created.id, pending.videoFile);
+    if (pending.videoFile) {
+      trackUpload(`video-${created.id}`, "Lesson video", (onProgress) =>
+        lessonsApi.uploadLessonVideo(scope, created.id, pending.videoFile!, onProgress)
+      );
+    }
     if (pending.resourceFile) {
-      attachResource(created.id, {
-        label: pending.resourceFile.name,
-        file_type: fileTypeFromName(pending.resourceFile.name),
-        size: formatBytes(pending.resourceFile.size),
-        file: pending.resourceFile,
-      });
+      trackUpload(`res-${created.id}`, "Lesson resource", (onProgress) =>
+        resourcesApi.attachResource(
+          scope,
+          created.id,
+          {
+            label: pending.resourceFile!.name,
+            file_type: fileTypeFromName(pending.resourceFile!.name),
+            size: formatBytes(pending.resourceFile!.size),
+            file: pending.resourceFile!,
+          },
+          onProgress
+        )
+      );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lessons]);
@@ -397,69 +454,42 @@ export function CourseBuilderView({
     const thumb = courseThumbFile
       ? undefined
       : courseThumbPreview || courseForm.thumbnail_url || undefined;
-    if (isSupabaseConfigured()) {
-      void (async () => {
-        try {
-          if (courseModalMode === "create") {
-            const created = await coursesApi.createCourse(scope, {
-              title: courseForm.title.trim(),
-              category: courseForm.category,
-              description: courseForm.description.trim() || "Course description coming soon.",
-              duration_label: courseForm.duration_label.trim() || "12 weeks",
-              fee_pkr: fee,
-              instalments_count: inst,
-              thumbnail_url: thumb,
-            });
-            if (courseThumbFile) {
-              await coursesApi.uploadCourseThumbnail(scope, created.id, courseThumbFile);
-            }
-          } else {
-            await coursesApi.updateCourse(scope, activeCourse.id, {
-              title: courseForm.title.trim(),
-              description: courseForm.description.trim(),
-              duration_label: courseForm.duration_label.trim(),
-              fee_pkr: fee,
-              instalments_count: inst,
-              thumbnail_url: thumb,
-            });
-            if (courseThumbFile) {
-              await coursesApi.uploadCourseThumbnail(scope, activeCourse.id, courseThumbFile);
-            }
+    void (async () => {
+      try {
+        if (courseModalMode === "create") {
+          const created = await coursesApi.createCourse(scope, {
+            title: courseForm.title.trim(),
+            category: courseForm.category,
+            description: courseForm.description.trim() || "Course description coming soon.",
+            duration_label: courseForm.duration_label.trim() || "12 weeks",
+            fee_pkr: fee,
+            instalments_count: inst,
+            thumbnail_url: thumb,
+          });
+          if (courseThumbFile) {
+            await coursesApi.uploadCourseThumbnail(scope, created.id, courseThumbFile);
           }
-          await refresh();
-        } catch (e) {
-          setCourseFormError(e instanceof Error ? e.message : "Could not save course.");
-        } finally {
-          setCourseSubmitting(false);
-          setCourseModalMode(null);
+        } else {
+          await coursesApi.updateCourse(scope, activeCourse.id, {
+            title: courseForm.title.trim(),
+            description: courseForm.description.trim(),
+            duration_label: courseForm.duration_label.trim(),
+            fee_pkr: fee,
+            instalments_count: inst,
+            thumbnail_url: thumb,
+          });
+          if (courseThumbFile) {
+            await coursesApi.uploadCourseThumbnail(scope, activeCourse.id, courseThumbFile);
+          }
         }
-      })();
-      return;
-    }
-    if (courseModalMode === "create") {
-      createCourse({
-        title: courseForm.title.trim(),
-        category: courseForm.category,
-        description: courseForm.description.trim() || "Course description coming soon.",
-        duration_label: courseForm.duration_label.trim() || "12 weeks",
-        fee_pkr: fee,
-        instalments_count: inst,
-        thumbnail_url: thumb,
-      });
-    } else {
-      updateCourse(activeCourse.id, {
-        title: courseForm.title.trim(),
-        description: courseForm.description.trim(),
-        duration_label: courseForm.duration_label.trim(),
-        fee_pkr: fee,
-        instalments_count: inst,
-        thumbnail_url: thumb,
-      });
-    }
-    setTimeout(() => {
-      setCourseSubmitting(false);
-      setCourseModalMode(null);
-    }, 600);
+        await refresh();
+      } catch (e) {
+        setCourseFormError(e instanceof Error ? e.message : "Could not save course.");
+      } finally {
+        setCourseSubmitting(false);
+        setCourseModalMode(null);
+      }
+    })();
   };
 
   const TypeIcon = ({ type }: { type: LessonType }) =>
@@ -1207,6 +1237,29 @@ export function CourseBuilderView({
           modules.find((m) => m.id === deleteModuleTarget)?.title ?? "this module"
         }
       />
+
+      {/* Upload progress — large files go direct to Storage */}
+      {Object.keys(uploads).length > 0 && (
+        <div className="fixed bottom-4 right-4 z-40 w-72 rounded-widget border border-line bg-surface p-4 shadow-lg space-y-3">
+          <p className="text-[13px] font-semibold text-ink">Uploading files</p>
+          {Object.entries(uploads).map(([key, u]) => (
+            <div key={key}>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <span className="text-[12px] font-medium text-muted truncate">
+                  {u.label}
+                </span>
+                <span className="text-[12px] font-bold text-ink">{u.pct}%</span>
+              </div>
+              <div className="h-1.5 rounded-pill bg-canvas overflow-hidden">
+                <div
+                  className="h-full rounded-pill bg-electric transition-all"
+                  style={{ width: `${u.pct}%` }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

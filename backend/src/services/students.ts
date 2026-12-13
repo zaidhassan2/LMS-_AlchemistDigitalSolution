@@ -131,7 +131,8 @@ async function completeProfile(
   db: Db,
   userId: string,
   fullName: string,
-  phone: string
+  phone: string,
+  city = ""
 ): Promise<ProfileDTO> {
   const { count: profileCount } = await db
     .from("profiles")
@@ -151,7 +152,7 @@ async function completeProfile(
         .join("")
         .toUpperCase(),
       avatar_color: color,
-      city: "Lahore",
+      city,
     })
     .eq("id", userId)
     .select()
@@ -182,12 +183,12 @@ async function createAuthUser(
   return created.user!.id;
 }
 
-// Public self-registration: student or instructor chooses their own password.
-// No enrollment/fee — a student picks a batch after logging in.
+// Public self-registration: students only — the role is always "student"
+// (set in app_metadata, never from client input). No enrollment/fee.
 export async function registerPublic(
   input: RegisterPublicInput
 ): Promise<{ profile: ProfileDTO }> {
-  const userId = await createAuthUser(input.email, input.password, input.full_name, input.role);
+  const userId = await createAuthUser(input.email, input.password, input.full_name, "student");
   const profile = await completeProfile(serviceClient, userId, input.full_name, input.phone);
   return { profile };
 }

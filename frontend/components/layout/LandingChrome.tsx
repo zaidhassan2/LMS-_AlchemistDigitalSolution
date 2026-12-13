@@ -84,7 +84,7 @@ export function LandingNav() {
               href={sectionHref("#apply")}
               className="hidden sm:inline-flex items-center justify-center rounded-pill bg-electric text-white px-5 h-10 text-[14px] font-semibold hover:opacity-95 active:scale-[0.97] transition-transform"
             >
-              Apply for Batch 05
+              Apply now
             </a>
 
             <button
@@ -144,7 +144,7 @@ export function LandingNav() {
               onClick={() => setMenuOpen(false)}
               className="mt-1 inline-flex items-center justify-center rounded-pill bg-electric text-white h-11 text-[15px] font-semibold"
             >
-              Apply for Batch 05
+              Apply now
             </a>
           </div>
         )}
