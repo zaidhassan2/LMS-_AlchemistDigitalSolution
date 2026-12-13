@@ -327,7 +327,7 @@ export function AppShell({
             <ProgressRing
               key={r.label}
               value={r.value}
-              size={r.large ? 86 : 64}
+              size={r.large ? 86 : 72}
               strokeWidth={r.large ? 8 : 6}
               label={r.label}
               sublabel={r.sublabel}
