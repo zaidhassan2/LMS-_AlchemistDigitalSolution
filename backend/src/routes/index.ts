@@ -9,6 +9,7 @@ import * as feesCtrl from "../controllers/fees";
 import * as contentCtrl from "../controllers/content";
 import * as assessCtrl from "../controllers/assessments";
 import * as commsCtrl from "../controllers/comms";
+import { bootstrap as bootstrapCtrl } from "../controllers/bootstrap";
 import { makeUpload, uploadErrorHandler } from "../middleware/upload";
 
 const router = Router();
@@ -30,6 +31,7 @@ const authLimiter = rateLimit({
 // ── Auth / profiles ───────────────────────────────────────────────────────
 router.get("/health", (_req, res) => res.json({ data: { ok: true }, error: null }));
 router.get("/auth/me", requireAuth, h(authCtrl.me));
+router.get("/bootstrap", requireAuth, h(bootstrapCtrl));
 router.post("/auth/register", authLimiter, h(authCtrl.registerPublic));
 router.post("/auth/register-student", authLimiter, requireAuth, requireRole("admin"), h(authCtrl.register));
 router.post("/auth/register-instructor", authLimiter, requireAuth, requireRole("admin"), h(authCtrl.registerInstructor));
