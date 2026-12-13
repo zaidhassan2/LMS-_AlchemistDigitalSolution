@@ -1,6 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Forgeline Academy">
   <rect x="2" y="2" width="60" height="60" rx="16" fill="#FFE11A"/>
-  <rect x="20" y="16" width="8" height="32" fill="#2F5BFF"/>
-  <rect x="20" y="16" width="24" height="8" fill="#2F5BFF"/>
-  <rect x="20" y="28" width="16" height="8" fill="#2F5BFF"/>
+  <!-- mortarboard -->
+  <polygon points="10,25 32,12 54,25 32,38" fill="#2F5BFF"/>
+  <polygon points="10,25 32,38 32,41 10,28" fill="#0E0E10"/>
+  <rect x="27" y="41" width="10" height="7" rx="3.5" fill="#2F5BFF"/>
+  <!-- tassel -->
+  <path d="M54 25 L57.5 37" stroke="#2F5BFF" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="57.5" cy="40" r="3" fill="#2F5BFF"/>
 </svg>
