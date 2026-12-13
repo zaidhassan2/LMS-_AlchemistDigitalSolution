@@ -26,6 +26,11 @@
       ]
     }
   ],
+  "functions": {
+    "api/**": {
+      "regions": ["bom1"]
+    }
+  },
   "rewrites": [
     { "source": "/api/v1/:path*", "destination": "/api/index" },
     { "source": "/api/v1", "destination": "/api/index" }

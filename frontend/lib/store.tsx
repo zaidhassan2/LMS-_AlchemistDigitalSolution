@@ -72,6 +72,8 @@ type BootstrapPayload = {
   schedule: ScheduleEvent[];
   quizQuestions: Record<string, QuizQuestion[]>;
   stats: { toGradeCount: number; pendingDuesPkr: number };
+  user?: { userId: string; role: Role; name: string; email: string };
+  profile?: Profile | null;
 };
 
 type AppContextValue = {
@@ -475,10 +477,47 @@ export function AppProvider({
   const [toGradeCount, setToGradeCount] = useState(0);
   const [pendingDues, setPendingDues] = useState(0);
 
-  // Bootstrap: read mock session cookie via /api/session, then load scoped data.
+  // Bootstrap: in real mode, /bootstrap returns session identity + all data
+  // in ONE roundtrip (replaces /auth/me + 16 calls). Mock mode keeps the
+  // cookie-session path.
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      // Only hit the API on protected routes — public pages (/, /login,
+      // /register, /verify) must not trigger an authed call (a 401 there
+      // would hard-redirect to /login via apiFetch).
+      const onProtectedRoute =
+        typeof window !== "undefined" &&
+        /^\/(student|instructor|admin)(\/|$)/.test(window.location.pathname);
+      if (isSupabaseConfigured() && onProtectedRoute) {
+        try {
+          const res = await apiFetchClient<{ data: BootstrapPayload }>(
+            "/bootstrap",
+            { toastOnError: false }
+          );
+          const d = res.data;
+          if (d.user && d.profile !== undefined) {
+            if (cancelled) return;
+            setSession({
+              userId: d.user.userId,
+              role: d.user.role as Role,
+              name: d.user.name,
+              email: d.user.email,
+              exp: Date.now() + 1000,
+            });
+            scopeRef.current = {
+              role: d.user.role as Role,
+              userId: d.user.userId,
+            };
+            applyBootstrap(d);
+            setSessionReady(true);
+            return;
+          }
+        } catch {
+          // 401 already redirected to /login by apiFetch; anything else
+          // falls through to the session + per-endpoint path below.
+        }
+      }
       const result = await authApi.getSessionProfile();
       if (cancelled) return;
       if (!result) {
