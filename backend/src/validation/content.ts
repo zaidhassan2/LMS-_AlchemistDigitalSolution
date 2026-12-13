@@ -103,10 +103,21 @@ export const lessonCreateSchema = z.object({
 });
 export type LessonCreateInput = z.infer<typeof lessonCreateSchema>;
 
-export const lessonUpdateSchema = lessonCreateSchema
-  .omit({ module_id: true, course_id: true })
-  .partial()
-  .extend({ module_id: z.string().uuid().optional() });
+// Never build this with lessonCreateSchema.partial(): Zod keeps `.default()`
+// values for omitted keys, so PATCH {title} would silently reset status to
+// Draft and wipe overview/video fields. Update fields are optional with no
+// defaults.
+export const lessonUpdateSchema = z.object({
+  module_id: z.string().uuid().optional(),
+  title: z.string().trim().min(3).max(120).optional(),
+  type: z.enum(["Video", "Notes", "Code"]).optional(),
+  duration: z.union([z.string().trim().max(30), z.number()]).optional(),
+  video_source: z.enum(["file", "url", "none"]).optional(),
+  video_url: z.string().trim().optional(),
+  overview: z.string().trim().max(1000).optional(),
+  status: z.enum(["Draft", "Published"]).optional(),
+  due_label: z.string().trim().max(40).optional(),
+});
 export type LessonUpdateInput = z.infer<typeof lessonUpdateSchema>;
 
 export const videoUrlField = videoUrl;

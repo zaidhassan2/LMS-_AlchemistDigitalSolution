@@ -62,12 +62,16 @@ export async function apiFetch<T>(
 
   if (res.status === 401) {
     if (typeof window !== "undefined") {
+      // Full reload prevents stale client state after a rejected token.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.href = "/login";
     }
     throw new ApiError("Unauthenticated", 401);
   }
   if (res.status === 403) {
     if (typeof window !== "undefined") {
+      // Full reload prevents stale client state after a forbidden response.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.href = "/unauthorized";
     }
     throw new ApiError("Forbidden", 403);

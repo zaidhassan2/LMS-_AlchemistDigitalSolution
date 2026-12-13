@@ -144,8 +144,16 @@ const COURSE_COLS = "*";
 // ---------------------------------------------------------------------------
 // Courses
 // ---------------------------------------------------------------------------
-export async function getCourse(db: Db, courseId: string): Promise<CourseDTO> {
-  return toCourseDTO(await getCourseRow(db, courseId));
+export async function getCourse(db: Db, role: Role, userId: string, courseId: string): Promise<CourseDTO> {
+  const row = await getCourseRow(db, courseId);
+  // Students may only open courses they are enrolled in (published catalog is
+  // served separately by /public/catalog).
+  if (role === "student") {
+    const { data: e } = await db.from("enrollments").select("id")
+      .eq("student_id", userId).eq("course_id", courseId).maybeSingle();
+    if (!e) throw new HttpError(404, "Course not found.");
+  }
+  return toCourseDTO(row);
 }
 
 export async function listCourses(db: Db, role: Role, userId: string): Promise<CourseDTO[]> {
@@ -316,8 +324,9 @@ export async function reorderModules(
   await assertCourseEditable(db, role, userId, courseId);
   const siblings = await listModulesForCourse(db, courseId);
   const ids = new Set(siblings.map((m) => m.id));
-  if (orderedIds.length !== ids.size || !orderedIds.every((id) => ids.has(id))) {
-    throw new HttpError(400, "ordered_ids must contain exactly the course's module ids.");
+  const ordered = new Set(orderedIds);
+  if (orderedIds.length !== ids.size || ordered.size !== ids.size || !orderedIds.every((id) => ids.has(id))) {
+    throw new HttpError(400, "ordered_ids must contain each module id exactly once.");
   }
   await Promise.all(orderedIds.map((id, i) =>
     db.from("modules").update({ position: i + 1 }).eq("id", id)));
@@ -454,8 +463,9 @@ export async function reorderLessons(
   if (moduleId) q = q.eq("module_id", moduleId);
   const { data: siblings } = await q;
   const ids = new Set((siblings ?? []).map((l) => l.id));
-  if (orderedIds.length !== ids.size || !orderedIds.every((id) => ids.has(id))) {
-    throw new HttpError(400, "ordered_ids must contain exactly the reorderable lesson ids.");
+  const ordered = new Set(orderedIds);
+  if (orderedIds.length !== ids.size || ordered.size !== ids.size || !orderedIds.every((id) => ids.has(id))) {
+    throw new HttpError(400, "ordered_ids must contain each lesson id exactly once.");
   }
   await Promise.all(orderedIds.map((id, i) =>
     db.from("lessons").update({ position: i + 1, lesson_number: i + 1 }).eq("id", id)));
@@ -543,36 +553,34 @@ export async function markLessonComplete(
 
   const { data: existing } = await db.from("lesson_progress").select("*")
     .eq("student_id", userId).eq("lesson_id", lessonId).maybeSingle();
-  let lp;
-  if (existing) {
-    const { data, error } = await db.from("lesson_progress")
-      .update({ status: "completed", completed_at: existing.completed_at ?? new Date().toISOString() })
-      .eq("id", existing.id).select().single();
-    if (error || !data) throw new HttpError(500, "Could not update progress.");
-    lp = data;
-  } else {
-    const { data, error } = await db.from("lesson_progress").insert({
-      student_id: userId, lesson_id: lessonId, status: "completed", completed_at: new Date().toISOString(),
-    }).select().single();
-    if (error) throw error;
-    lp = data;
-  }
+  // Upsert instead of insert-then-update: two concurrent completion requests
+  // for the same previously-uncompleted lesson must be idempotent, not 500 on
+  // the (student_id, lesson_id) unique constraint.
+  const { data: lp, error: lpErr } = await db.from("lesson_progress").upsert({
+    student_id: userId,
+    lesson_id: lessonId,
+    status: "completed",
+    completed_at: existing?.completed_at ?? new Date().toISOString(),
+  }, { onConflict: "student_id,lesson_id" }).select().single();
+  if (lpErr || !lp) throw new HttpError(500, "Could not update progress.");
 
-  // Recompute enrollment counters
+  // Recompute enrollment counters against the course's published lessons.
+  const { data: courseLessons } = await db.from("lessons").select("id")
+    .eq("course_id", lesson.course_id).eq("status", "published");
+  const lessonIds = (courseLessons ?? []).map((l) => l.id as string);
+  const total = lessonIds.length;
   const { data: enr } = await db.from("enrollments").select("*")
     .eq("student_id", userId).eq("course_id", lesson.course_id).maybeSingle();
   let enrollment: EnrollmentProgressDTO | undefined;
   if (enr) {
     const { count } = await db.from("lesson_progress").select("id", { count: "exact", head: true })
       .eq("student_id", userId).eq("status", "completed")
-      .in("lesson_id", (await db.from("lessons").select("id").eq("course_id", lesson.course_id)).data?.map((l) => l.id) ?? [""]);
+      .in("lesson_id", lessonIds.length ? lessonIds : ["00000000-0000-0000-0000-000000000000"]);
     const lessonsCompleted = count ?? 0;
-    const total = enr.lessons_total || 1;
-    // Enrollment counters are server-maintained — students have no write
-    // policy on enrollments, so this privileged update uses the service client.
     const { data: updated, error: enrErr } = await serviceClient.from("enrollments").update({
       lessons_completed: lessonsCompleted,
-      progress_pct: Math.round((lessonsCompleted / total) * 100),
+      lessons_total: total,
+      progress_pct: total > 0 ? Math.round((lessonsCompleted / total) * 100) : 0,
     }).eq("id", enr.id).select().single();
     if (enrErr || !updated) throw new HttpError(500, "Could not update enrolment progress.");
     enrollment = {

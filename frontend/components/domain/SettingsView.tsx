@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import { User } from "lucide-react";
 import { useAppStore } from "@/lib/store";
 import { DEMO_CREDENTIALS } from "@/lib/auth/demo";
@@ -17,6 +18,7 @@ import { Input, Select } from "@/components/ui/FormControls";
 import { StatusPill } from "@/components/ui/Badges";
 
 export function SettingsView({ role }: { role: Role }) {
+  const router = useRouter();
   const { currentProfile, updateProfile, scope, pushToast } = useAppStore();
 
   const [profile, setProfile] = useState({
@@ -73,7 +75,7 @@ export function SettingsView({ role }: { role: Role }) {
       password: creds.password,
     });
     if (result.ok) {
-      window.location.href = ROLE_HOME[targetRole];
+      router.push(ROLE_HOME[targetRole]);
     } else {
       pushToast("Could not switch workspace. Try again.", "rose");
     }

@@ -1,0 +1,151 @@
+{
+  "base": "http://localhost:4100/api/v1",
+  "results": [
+    {
+      "name": "parallel payments: exactly one succeeds",
+      "result": "PASS",
+      "detail": "422,200"
+    },
+    {
+      "name": "parallel payments: loser is rejected as overpayment (422)",
+      "result": "PASS",
+      "detail": "{\"data\":null,\"error\":\"Amount exceeds the outstanding balance\"}"
+    },
+    {
+      "name": "parallel payments: ledger is charged once, not twice",
+      "result": "PASS",
+      "detail": "{\"paid_pkr\":6000,\"due_pkr\":4000,\"status\":\"installment_plan\"}"
+    },
+    {
+      "name": "parallel last-lesson completion: both requests are idempotent (200)",
+      "result": "PASS",
+      "detail": "200,200"
+    },
+    {
+      "name": "parallel completion: exactly one progress row",
+      "result": "PASS",
+      "detail": "[{\"id\":\"91b511ad-74f8-47b4-9635-a037f7add676\",\"status\":\"completed\"}]"
+    },
+    {
+      "name": "parallel completion: exactly one certificate is issued",
+      "result": "PASS",
+      "detail": "[{\"id\":\"b0a333d0-e2d4-45ff-b028-9bb8e96695f6\",\"certificate_id\":\"FGL-2026-9707\",\"student_id\":\"a0000000-0000-4000-8000-000000000004\",\"course_id\":\"fa4f6d4f-1937-4e66-8834-b5ddffecc58e\",\"status\":\"issued\"}]"
+    },
+    {
+      "name": "parallel completion: enrollment counters are correct",
+      "result": "PASS",
+      "detail": "{\"lessons_completed\":1,\"lessons_total\":1,\"progress_pct\":100}"
+    },
+    {
+      "name": "duplicate module reorder ids are rejected",
+      "result": "PASS",
+      "detail": "status=400 {\"data\":null,\"error\":\"ordered_ids must contain each module id exactly once.\"}"
+    },
+    {
+      "name": "rejected module reorder does not mutate positions",
+      "result": "PASS",
+      "detail": "[{\"id\":\"b0000000-0000-4000-8000-000000000101\",\"position\":1},{\"id\":\"b0000000-0000-4000-8000-000000000102\",\"position\":2},{\"id\":\"b0000000-0000-4000-8000-000000000103\",\"position\":3}]"
+    },
+    {
+      "name": "duplicate lesson reorder ids are rejected",
+      "result": "PASS",
+      "detail": "status=400 {\"data\":null,\"error\":\"ordered_ids must contain each lesson id exactly once.\"}"
+    },
+    {
+      "name": "rejected lesson reorder does not mutate positions",
+      "result": "PASS",
+      "detail": "[{\"id\":\"b0000000-0000-4000-8000-000000000202\",\"position\":1},{\"id\":\"b0000000-0000-4000-8000-000000000203\",\"position\":3}]"
+    },
+    {
+      "name": "fixtures cleaned up",
+      "result": "PASS",
+      "detail": "courses=0 payments=0"
+    }
+  ],
+  "details": {
+    "payment": [
+      {
+        "status": 422,
+        "body": {
+          "data": null,
+          "error": "Amount exceeds the outstanding balance"
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "7d0c3bbb-4fa7-41b8-8296-a0eb11056db9",
+            "receipt_no": "FGL-R-0025",
+            "student_id": "a0000000-0000-4000-8000-000000000004",
+            "batch_id": "11111111-1111-4111-8111-111111111111",
+            "instalment_label": "QA concurrency fixture",
+            "amount_pkr": 10000,
+            "paid_pkr": 6000,
+            "due_pkr": 4000,
+            "due_date": "",
+            "paid_at": "13 Dec 2026",
+            "status": "Installment plan"
+          },
+          "error": null
+        }
+      }
+    ],
+    "completion": [
+      {
+        "status": 200,
+        "body": {
+          "data": {
+            "progress": {
+              "id": "91b511ad-74f8-47b4-9635-a037f7add676",
+              "student_id": "a0000000-0000-4000-8000-000000000004",
+              "lesson_id": "4c5c445b-6665-4116-a1e8-21183e98f778",
+              "status": "completed",
+              "completed_at": "13 Dec 2026"
+            },
+            "enrollment": {
+              "id": "83e9f3bf-c196-4617-b974-aff17e1bc7c8",
+              "student_id": "a0000000-0000-4000-8000-000000000004",
+              "batch_id": "da79ae31-5a1c-437e-9959-88babad5f5b2",
+              "course_id": "fa4f6d4f-1937-4e66-8834-b5ddffecc58e",
+              "enrolled_at": "13 Dec 2026",
+              "progress_pct": 100,
+              "lessons_completed": 1,
+              "lessons_total": 1,
+              "level": "Beginner",
+              "attendance_pct": 0
+            }
+          },
+          "error": null
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "data": {
+            "progress": {
+              "id": "91b511ad-74f8-47b4-9635-a037f7add676",
+              "student_id": "a0000000-0000-4000-8000-000000000004",
+              "lesson_id": "4c5c445b-6665-4116-a1e8-21183e98f778",
+              "status": "completed",
+              "completed_at": "13 Dec 2026"
+            },
+            "enrollment": {
+              "id": "83e9f3bf-c196-4617-b974-aff17e1bc7c8",
+              "student_id": "a0000000-0000-4000-8000-000000000004",
+              "batch_id": "da79ae31-5a1c-437e-9959-88babad5f5b2",
+              "course_id": "fa4f6d4f-1937-4e66-8834-b5ddffecc58e",
+              "enrolled_at": "13 Dec 2026",
+              "progress_pct": 100,
+              "lessons_completed": 1,
+              "lessons_total": 1,
+              "level": "Beginner",
+              "attendance_pct": 0
+            }
+          },
+          "error": null
+        }
+      }
+    ]
+  }
+}

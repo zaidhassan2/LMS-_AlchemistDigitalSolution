@@ -59,9 +59,19 @@ export async function submit(req: AuthedRequest, res: Response) {
     fileName = file.originalname.slice(0, 200);
     await putObject(req.db, "submissions", filePath, file.buffer, file.mimetype);
   }
-  ok(res, await svc.submitAssignment(req.db, req.userId, assignment_id, {
-    github_url, file_path: filePath, file_name: fileName,
-  }), 201);
+  try {
+    ok(res, await svc.submitAssignment(req.db, req.userId, assignment_id, {
+      github_url, file_path: filePath, file_name: fileName,
+    }), 201);
+  } catch (e) {
+    // The assignment can reject the submission (wrong type, quiz, duplicate,
+    // unenrolled) after the file is stored. Roll the upload back.
+    if (filePath) {
+      const { removeObject } = await import("../services/storage");
+      await removeObject(req.db, "submissions", filePath).catch(() => undefined);
+    }
+    throw e;
+  }
 }
 
 export async function grade(req: AuthedRequest, res: Response) {

@@ -1,0 +1,1118 @@
+{
+  "generatedAt": "2026-12-13T02:58:40.871Z",
+  "results": [
+    {
+      "method": "GET",
+      "path": "/health",
+      "roles": [],
+      "public": true,
+      "checks": {
+        "noauth": 200,
+        "invalid": 200,
+        "expired": 200,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/auth/me",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/auth/register",
+      "roles": [],
+      "public": true,
+      "checks": {
+        "noauth": 400,
+        "invalid": 400,
+        "expired": 400,
+        "admin": 400,
+        "instructor": 400,
+        "student": 400
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/auth/register-student",
+      "roles": [
+        "admin"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 403,
+        "student": 403
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/auth/register-instructor",
+      "roles": [
+        "admin"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 403,
+        "student": 403
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/students",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/profiles",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/profile",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 400,
+        "student": 400
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/batches",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/batches",
+      "roles": [
+        "admin"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 403,
+        "student": 403
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/batches/:batchId/roster",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/enrollments",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/schedule",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/batches/:batchId/roster",
+      "roles": [
+        "admin"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 403,
+        "student": 403
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/batches/:batchId/roster/:studentId",
+      "roles": [
+        "admin"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 404,
+        "instructor": 403,
+        "student": 403
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/batches/:batchId/attendance",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/batches/:batchId/attendance",
+      "roles": [
+        "admin",
+        "instructor"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 400,
+        "student": 403
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/payments",
+      "roles": [
+        "admin",
+        "student"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 403,
+        "student": 200
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/payments/record",
+      "roles": [
+        "admin"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 403,
+        "student": 403
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/payments/:id/receipt.pdf",
+      "roles": [
+        "admin",
+        "student"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 403,
+        "student": 200
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/courses",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/courses/picker",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/courses",
+      "roles": [
+        "admin",
+        "instructor"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 400,
+        "student": 403
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/courses/:courseId",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/courses/:courseId",
+      "roles": [
+        "admin",
+        "instructor"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 400,
+        "student": 403
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/courses/:courseId/toggle-status",
+      "roles": [
+        "admin",
+        "instructor"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 404,
+        "instructor": 404,
+        "student": 403
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/courses/:courseId/instructor",
+      "roles": [
+        "admin"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 403,
+        "student": 403
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/courses/:courseId/thumbnail",
+      "roles": [
+        "admin",
+        "instructor"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 400,
+        "student": 403
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/modules",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/modules",
+      "roles": [
+        "admin",
+        "instructor"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 400,
+        "student": 403
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/modules/:moduleId",
+      "roles": [
+        "admin",
+        "instructor"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 400,
+        "student": 403
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/modules/:moduleId",
+      "roles": [
+        "admin",
+        "instructor"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 404,
+        "instructor": 404,
+        "student": 403
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/courses/:courseId/modules/reorder",
+      "roles": [
+        "admin",
+        "instructor"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 400,
+        "student": 403
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/lessons",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/courses/:courseId/lessons",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/lessons",
+      "roles": [
+        "admin",
+        "instructor"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 400,
+        "student": 403
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/lessons/:lessonId",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/lessons/:lessonId",
+      "roles": [
+        "admin",
+        "instructor"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 404,
+        "instructor": 404,
+        "student": 403
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/lessons/:lessonId",
+      "roles": [
+        "admin",
+        "instructor"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 404,
+        "instructor": 404,
+        "student": 403
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/courses/:courseId/lessons/reorder",
+      "roles": [
+        "admin",
+        "instructor"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 400,
+        "student": 403
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/lessons/:lessonId/video",
+      "roles": [
+        "admin",
+        "instructor"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 400,
+        "student": 403
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/lessons/:lessonId/resources",
+      "roles": [
+        "admin",
+        "instructor"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 404,
+        "instructor": 404,
+        "student": 403
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/lessons/:lessonId/resources/:resourceId",
+      "roles": [
+        "admin",
+        "instructor"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 404,
+        "instructor": 404,
+        "student": 403
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/lessons/:lessonId/video-url",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 400,
+        "student": 400
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/lessons/:lessonId/resources/:resourceId/url",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 404,
+        "instructor": 404,
+        "student": 404
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/progress",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/progress/lessons/:lessonId/complete",
+      "roles": [
+        "student"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 403,
+        "instructor": 403,
+        "student": 404
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/assignments",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/assignments",
+      "roles": [
+        "admin",
+        "instructor"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 400,
+        "student": 403
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/assignments/:assignmentId",
+      "roles": [
+        "admin",
+        "instructor"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 404,
+        "instructor": 404,
+        "student": 403
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/assignments/:assignmentId/questions",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 400,
+        "student": 400
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/assignments/:assignmentId/quiz-attempt",
+      "roles": [
+        "student"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 403,
+        "instructor": 403,
+        "student": 400
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/submissions",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/submissions",
+      "roles": [
+        "student"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 403,
+        "instructor": 403,
+        "student": 400
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/submissions/:submissionId/grade",
+      "roles": [
+        "admin",
+        "instructor"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 400,
+        "student": 403
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/submissions/:submissionId/file-url",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 404,
+        "instructor": 404,
+        "student": 404
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/certificates/me",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/certificates/:certificateId.pdf",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/public/verify/:certificateId",
+      "roles": [],
+      "public": true,
+      "checks": {
+        "noauth": 200,
+        "invalid": 200,
+        "expired": 200,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/public/catalog",
+      "roles": [],
+      "public": true,
+      "checks": {
+        "noauth": 200,
+        "invalid": 200,
+        "expired": 200,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/conversations",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 400,
+        "student": 400
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/conversations",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/message-peers",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/conversations/:conversationId/messages",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 403,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/conversations/:conversationId/messages",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 400,
+        "student": 400
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/conversations/:conversationId/read",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 403,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/announcements",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/announcements",
+      "roles": [
+        "admin",
+        "instructor"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 400,
+        "instructor": 400,
+        "student": 403
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/announcements/:announcementId/read",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 404,
+        "instructor": 404,
+        "student": 404
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/announcements/unread-count",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/notifications/unread",
+      "roles": [],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 200
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/analytics/admin",
+      "roles": [
+        "admin"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 403,
+        "student": 403
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/analytics/instructor",
+      "roles": [
+        "instructor",
+        "admin"
+      ],
+      "public": false,
+      "checks": {
+        "noauth": 401,
+        "invalid": 401,
+        "expired": 401,
+        "admin": 200,
+        "instructor": 200,
+        "student": 403
+      }
+    }
+  ]
+}

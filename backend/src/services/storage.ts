@@ -62,6 +62,21 @@ export async function putObject(
 // URLs
 // ---------------------------------------------------------------------------
 // Public bucket (thumbnails) → permanent URL. Private → signed (60s).
+// Remove an object after a later validation/DB step fails, so rejected
+// uploads cannot leave orphan files behind.
+export async function removeObject(
+  db: ReturnType<typeof import("../lib/supabase").userClient>,
+  bucket: Bucket,
+  objectPath: string
+): Promise<void> {
+  if (config.storageMode === "local") {
+    const dest = path.resolve(LOCAL_ROOT, bucket, objectPath);
+    if (dest.startsWith(LOCAL_ROOT) && fs.existsSync(dest)) fs.unlinkSync(dest);
+    return;
+  }
+  await db.storage.from(bucket).remove([objectPath]);
+}
+
 export async function objectUrl(
   bucket: Bucket,
   objectPath: string,

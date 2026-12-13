@@ -193,6 +193,17 @@ export async function getCertificatePdfData(db: Db, role: Role, userId: string, 
 
 async function finishPdf(db: Db, role: Role, userId: string, c: Record<string, unknown>) {
   if (role === "student" && c.student_id !== userId) throw new HttpError(403, "Forbidden");
+  if (role === "instructor") {
+    // Instructors may only download certificates for courses/batches they own.
+    const [{ data: course }, { data: batch }] = await Promise.all([
+      db.from("courses").select("id")
+        .eq("id", c.course_id as string)
+        .or(`instructor_id.eq.${userId},created_by.eq.${userId}`).maybeSingle(),
+      db.from("batches").select("id")
+        .eq("id", c.batch_id as string).eq("instructor_id", userId).maybeSingle(),
+    ]);
+    if (!course && !batch) throw new HttpError(403, "You can only download certificates for your own courses.");
+  }
   const dto = (await compose(db, [c]))[0];
   const verifyUrl = `${process.env.FRONTEND_URL ?? "http://localhost:3000"}/verify/${dto.certificate_code}`;
   return { ...dto, verify_url: verifyUrl };

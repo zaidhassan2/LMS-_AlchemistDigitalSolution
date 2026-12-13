@@ -1,6 +1,5 @@
 import { serviceClient } from "../lib/supabase";
-import { toCourseDTO, toLessonDTO, resourcesFor } from "./content";
-import { toProfileDTO } from "./students";
+import { toCourseDTO, toLessonDTO } from "./content";
 
 // Public marketing catalog — published courses with their published
 // curriculum and instructor profiles. No auth; service client bypasses RLS,
@@ -21,7 +20,6 @@ export async function getPublicCatalog() {
   ]);
 
   const lessonRows = lessons ?? [];
-  const resMap = await resourcesFor(db, lessonRows.map((l) => l.id as string));
 
   const instructorIds = Array.from(new Set(
     courseRows.flatMap((c) => [c.instructor_id, c.created_by]).filter(Boolean) as string[]
@@ -35,9 +33,21 @@ export async function getPublicCatalog() {
     modules: (modules ?? []).map((m) => ({
       id: m.id, course_id: m.course_id, title: m.title, order_index: m.position,
     })),
-    lessons: lessonRows.map((l) =>
-      toLessonDTO(l, resMap.get(l.id as string) ?? [])
-    ),
-    instructors: (instructors ?? []).map(toProfileDTO),
+    // Public preview: titles/curriculum only. Never expose unlisted video URLs
+    // or private storage paths to logged-out visitors.
+    lessons: lessonRows.map((l) => ({
+      ...toLessonDTO(l, []),
+      video_source: "none" as const,
+      video_url: "",
+      resources: [],
+    })),
+    instructors: (instructors ?? []).map((p) => ({
+      id: p.id,
+      full_name: p.full_name,
+      role: p.role,
+      avatar_initials: p.avatar_initials,
+      avatar_color: p.avatar_color,
+      city: p.city,
+    })),
   };
 }

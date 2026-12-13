@@ -49,7 +49,7 @@ type NavItem = {
 
 function BrandMark({ collapsed = false }: { collapsed?: boolean }) {
   return (
-    <Link href="/" className="inline-flex items-center gap-2.5 group">
+    <Link href="/" aria-label="Forgeline Academy home" className="inline-flex items-center gap-2.5 group">
       <span className="w-8 h-8 rounded-[10px] bg-electric inline-flex items-center justify-center shrink-0">
         <span className="w-3 h-3 rounded-[3px] bg-volt inline-block" />
       </span>
@@ -289,6 +289,8 @@ export function AppShell({
 
   const handleLogout = async () => {
     await apiLogout();
+    // Full reload intentionally clears every client-side store/session value.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.href = "/login";
   };
 

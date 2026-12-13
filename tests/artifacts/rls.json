@@ -1,0 +1,278 @@
+[
+  {
+    "name": "anon cannot read profiles",
+    "expected": "0 rows",
+    "result": "PASS",
+    "detail": "status=200 rows=0"
+  },
+  {
+    "name": "anon cannot read payments",
+    "expected": "0 rows",
+    "result": "PASS",
+    "detail": "status=200 rows=0"
+  },
+  {
+    "name": "anon cannot read courses",
+    "expected": "0 rows",
+    "result": "PASS",
+    "detail": "status=200 rows=0"
+  },
+  {
+    "name": "anon cannot read lessons",
+    "expected": "0 rows",
+    "result": "PASS",
+    "detail": "status=200 rows=0"
+  },
+  {
+    "name": "anon cannot read submissions",
+    "expected": "0 rows",
+    "result": "PASS",
+    "detail": "status=200 rows=0"
+  },
+  {
+    "name": "anon cannot read messages",
+    "expected": "0 rows",
+    "result": "PASS",
+    "detail": "status=200 rows=0"
+  },
+  {
+    "name": "anon cannot read certificates",
+    "expected": "0 rows",
+    "result": "PASS",
+    "detail": "status=200 rows=0"
+  },
+  {
+    "name": "student reads own profile",
+    "expected": "1 row",
+    "result": "PASS",
+    "detail": "rows=1"
+  },
+  {
+    "name": "student cannot read another student's profile (PII)",
+    "expected": "0 rows",
+    "result": "PASS",
+    "detail": "rows=0"
+  },
+  {
+    "name": "student sees only own instructors/admins",
+    "expected": "<=3 rows, no unrelated staff",
+    "result": "PASS",
+    "detail": "rows=1"
+  },
+  {
+    "name": "student cannot read another student's payments",
+    "expected": "0 rows",
+    "result": "PASS",
+    "detail": "rows=0"
+  },
+  {
+    "name": "student cannot read another student's submissions",
+    "expected": "0 rows",
+    "result": "PASS",
+    "detail": "rows=0"
+  },
+  {
+    "name": "student sees only own enrollments",
+    "expected": "0 foreign rows",
+    "result": "PASS",
+    "detail": "foreign=0"
+  },
+  {
+    "name": "student cannot read draft lessons",
+    "expected": "0 rows",
+    "result": "PASS",
+    "detail": "rows=0"
+  },
+  {
+    "name": "unenrolled (UI/UX) lessons invisible",
+    "expected": "0 rows",
+    "result": "PASS",
+    "detail": "rows=0"
+  },
+  {
+    "name": "student cannot read quiz correct_index",
+    "expected": "blocked",
+    "result": "PASS",
+    "detail": "status=403 text={\"code\":\"42501\",\"details\":null,\"hint\":null,\"message\":\"permission denied for tabl"
+  },
+  {
+    "name": "student cannot read any quiz correct_index",
+    "expected": "blocked",
+    "result": "PASS",
+    "detail": "status=403"
+  },
+  {
+    "name": "student cannot PATCH graded submission score",
+    "expected": "blocked",
+    "result": "PASS",
+    "detail": "status=403"
+  },
+  {
+    "name": "student cannot INSERT forged quiz attempt",
+    "expected": "blocked",
+    "result": "PASS",
+    "detail": "status=403"
+  },
+  {
+    "name": "student cannot complete unenrolled lesson via RLS",
+    "expected": "blocked",
+    "result": "PASS",
+    "detail": "status=403"
+  },
+  {
+    "name": "student cannot self-escalate profiles.role",
+    "expected": "blocked",
+    "result": "PASS",
+    "detail": "status=400 {\"code\":\"P0001\",\"details\":null,\"hint\":null,\"message\":\"Role cannot be changed\"}"
+  },
+  {
+    "name": "student cannot update own enrollment/progress counters",
+    "expected": "0 rows",
+    "result": "PASS",
+    "detail": "status=200 rows=0"
+  },
+  {
+    "name": "student cannot mark own attendance",
+    "expected": "blocked",
+    "result": "PASS",
+    "detail": "status=403"
+  },
+  {
+    "name": "student cannot post announcements",
+    "expected": "blocked",
+    "result": "PASS",
+    "detail": "status=403"
+  },
+  {
+    "name": "student cannot self-issue a certificate",
+    "expected": "blocked",
+    "result": "PASS",
+    "detail": "status=403"
+  },
+  {
+    "name": "instructor B cannot edit instructor A's course",
+    "expected": "0 rows",
+    "result": "PASS",
+    "detail": "status=200 rows=0"
+  },
+  {
+    "name": "instructor B cannot read instructor A's submissions",
+    "expected": "0 rows",
+    "result": "PASS",
+    "detail": "rows=0"
+  },
+  {
+    "name": "instructor B cannot read instructor A's assignments",
+    "expected": "0 rows",
+    "result": "PASS",
+    "detail": "rows=0"
+  },
+  {
+    "name": "instructor A can read own-course assignments",
+    "expected": "1 row",
+    "result": "PASS",
+    "detail": "rows=1"
+  },
+  {
+    "name": "instructor B cannot read instructor A's quiz questions",
+    "expected": "0 rows",
+    "result": "PASS",
+    "detail": "status=200 rows=0"
+  },
+  {
+    "name": "instructor A can read own-course quiz questions",
+    "expected": ">=1 row",
+    "result": "PASS",
+    "detail": "rows=5"
+  },
+  {
+    "name": "instructor B cannot post to instructor A's course",
+    "expected": "blocked",
+    "result": "PASS",
+    "detail": "status=403"
+  },
+  {
+    "name": "instructor B cannot create a course attributed to A",
+    "expected": "blocked",
+    "result": "PASS",
+    "detail": "status=403"
+  },
+  {
+    "name": "instructor B cannot read instructor A's batches",
+    "expected": "0 rows",
+    "result": "PASS",
+    "detail": "rows=0"
+  },
+  {
+    "name": "instructor cannot read payments/fees",
+    "expected": "0 rows",
+    "result": "PASS",
+    "detail": "rows=0"
+  },
+  {
+    "name": "instructor B cannot read instructor A's quiz attempts",
+    "expected": "0 rows",
+    "result": "PASS",
+    "detail": "rows=0"
+  },
+  {
+    "name": "instructor A can read own-course quiz attempts",
+    "expected": ">=1 row",
+    "result": "PASS",
+    "detail": "rows=1"
+  },
+  {
+    "name": "instructor B cannot read instructor A's certificates",
+    "expected": "0 rows",
+    "result": "PASS",
+    "detail": "rows=0"
+  },
+  {
+    "name": "instructor B can read own-course certificates",
+    "expected": "1 row",
+    "result": "PASS",
+    "detail": "rows=1"
+  },
+  {
+    "name": "instructor cannot read answer keys through PostgREST",
+    "expected": "blocked",
+    "result": "PASS",
+    "detail": "status=403"
+  },
+  {
+    "name": "student cannot call analytics_admin()",
+    "expected": "blocked",
+    "result": "PASS",
+    "detail": "status=403"
+  },
+  {
+    "name": "student cannot call analytics_instructor(any_uid)",
+    "expected": "blocked",
+    "result": "PASS",
+    "detail": "status=403"
+  },
+  {
+    "name": "admin reads all payments",
+    "expected": ">=3 rows",
+    "result": "PASS",
+    "detail": "rows=3"
+  },
+  {
+    "name": "admin reads all certificates",
+    "expected": ">=2 rows",
+    "result": "PASS",
+    "detail": "rows=2"
+  },
+  {
+    "name": "service role can read answer key (API scoring path)",
+    "expected": ">=1 row",
+    "result": "PASS",
+    "detail": "status=200"
+  },
+  {
+    "name": "student still allowed to read their own instructor",
+    "expected": ">=0 rows",
+    "result": "PASS",
+    "detail": "status=200"
+  }
+]

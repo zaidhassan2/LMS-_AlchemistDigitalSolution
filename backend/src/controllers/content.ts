@@ -25,7 +25,7 @@ export async function listCoursesPicker(req: AuthedRequest, res: Response) {
 }
 export async function getCourse(req: AuthedRequest, res: Response) {
   const { courseId } = parseParams(courseIdParams, req.params);
-  ok(res, await svc.getCourse(req.db, courseId));
+  ok(res, await svc.getCourse(req.db, req.role, req.userId, courseId));
 }
 export async function createCourse(req: AuthedRequest, res: Response) {
   if (req.role === "student") throw new HttpError(403, "Forbidden");
@@ -127,6 +127,9 @@ function requireFile(req: AuthedRequest): Express.Multer.File {
 
 export async function uploadThumbnail(req: AuthedRequest, res: Response) {
   const { courseId } = parseParams(courseIdParams, req.params);
+  // Authorize before writing to storage, otherwise a cross-tenant upload
+  // could leave an orphan object on disk even though the API later 403s.
+  await svc.assertCourseEditable(req.db, req.role, req.userId, courseId);
   const file = requireFile(req);
   const { base, ext } = sanitizeFilename(file.originalname);
   void base;
@@ -155,6 +158,9 @@ export async function uploadLessonVideo(req: AuthedRequest, res: Response) {
 
 export async function uploadResource(req: AuthedRequest, res: Response) {
   const { lessonId } = parseParams(lessonIdParams, req.params);
+  // Ownership check BEFORE putObject — attachResource would only reject after
+  // the file had already been written.
+  await svc.getLessonForStudent(req.db, req.role, req.userId, lessonId);
   const file = requireFile(req);
   const label = (req.body?.label as string) || file.originalname;
   const { ext } = sanitizeFilename(file.originalname);
