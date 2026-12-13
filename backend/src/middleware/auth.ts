@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { z, ZodError, ZodSchema } from "zod";
+import { z, ZodError, ZodType } from "zod";
 import jwt from "jsonwebtoken";
 import { config } from "../config";
 import { serviceClient, userClient } from "../lib/supabase";
@@ -98,7 +98,7 @@ export function requireRole(...roles: Role[]) {
 // ---------------------------------------------------------------------------
 // Zod helpers — validate body / query / params; throws 400 on failure
 // ---------------------------------------------------------------------------
-export function parseBody<T>(schema: ZodSchema<T, z.ZodTypeDef, unknown>, body: unknown): T {
+export function parseBody<T>(schema: ZodType<T>, body: unknown): T {
   try {
     return schema.parse(body);
   } catch (e) {
@@ -109,7 +109,7 @@ export function parseBody<T>(schema: ZodSchema<T, z.ZodTypeDef, unknown>, body: 
   }
 }
 
-export function parseQuery<T>(schema: ZodSchema<T, z.ZodTypeDef, unknown>, query: unknown): T {
+export function parseQuery<T>(schema: ZodType<T>, query: unknown): T {
   try {
     return schema.parse(query);
   } catch (e) {
@@ -120,7 +120,7 @@ export function parseQuery<T>(schema: ZodSchema<T, z.ZodTypeDef, unknown>, query
   }
 }
 
-export function parseParams<T>(schema: ZodSchema<T, z.ZodTypeDef, unknown>, params: unknown): T {
+export function parseParams<T>(schema: ZodType<T>, params: unknown): T {
   try {
     return schema.parse(params);
   } catch (e) {
@@ -145,6 +145,22 @@ export function errorHandler(
   }
   if (err instanceof ZodError) {
     return res.status(400).json({ data: null, error: err.issues[0]?.message ?? "Validation failed." });
+  }
+  // Body-parser / client errors (malformed JSON, oversized payload) must not
+  // be reported as 500. They carry an HTTP status but are not HttpError.
+  const clientErr = err as { status?: number; type?: string };
+  if (
+    typeof clientErr?.status === "number" &&
+    clientErr.status >= 400 &&
+    clientErr.status < 500
+  ) {
+    const msg =
+      clientErr.status === 413
+        ? "Request body is too large."
+        : clientErr.status === 400
+        ? "Invalid request body."
+        : "Invalid request.";
+    return res.status(clientErr.status).json({ data: null, error: msg });
   }
   // Supabase / PostgREST errors carry a `code` + `message`; surface a generic
   // message and log details server-side only.

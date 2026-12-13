@@ -1,6 +1,7 @@
 // UI guards are for user experience only.
 // Real enforcement = Supabase RLS + backend API checks.
 //
+// Next.js 16 proxy convention (formerly middleware).
 // Two session modes:
 //  - REAL: Supabase Auth session cookies, verified via @supabase/ssr.
 //    Role comes from app_metadata.
@@ -91,7 +92,7 @@ function guard(
   return { redirect: roleHome(session.role), allow: false };
 }
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   if (REAL_AUTH && SUPABASE_URL && SUPABASE_ANON_KEY) {
     let role: SessionRole | null = null;
 

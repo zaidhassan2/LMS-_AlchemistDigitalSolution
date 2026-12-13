@@ -49,25 +49,22 @@ export async function recordPayment(
   paymentId: string,
   amountPkr: number
 ): Promise<PaymentDTO> {
-  const { data: p, error } = await db.from("payments").select("*").eq("id", paymentId).single();
-  if (error || !p) throw new HttpError(404, "Payment account not found.");
-
-  const applied = Math.min(p.due_pkr ?? 0, amountPkr);
-  const paid = (p.paid_pkr ?? 0) + applied;
-  const due = Math.max(0, (p.due_pkr ?? 0) - applied);
-  const { data, error: upErr } = await db
-    .from("payments")
-    .update({
-      paid_pkr: paid,
-      due_pkr: due,
-      paid_at: new Date().toISOString(),
-      status: due === 0 ? "paid" : "installment_plan",
-    })
-    .eq("id", paymentId)
-    .select()
-    .single();
-  if (upErr) throw new HttpError(500, "Could not record payment.");
-  return toPaymentDTO(data);
+  // Atomic, row-locked update in SQL: prevents lost updates under concurrent
+  // requests and rejects overpayment instead of silently clamping.
+  const { data, error } = await db.rpc("record_payment", {
+    p_payment: paymentId,
+    p_amount: amountPkr,
+  });
+  if (error) {
+    const msg = error.message || "";
+    if (msg.includes("not found") || error.code === "P0002") throw new HttpError(404, "Payment account not found.");
+    if (msg.includes("outstanding") || msg.includes("greater than zero")) throw new HttpError(422, msg);
+    if (error.code === "42501") throw new HttpError(403, "Not allowed.");
+    throw new HttpError(500, "Could not record payment.");
+  }
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) throw new HttpError(404, "Payment account not found.");
+  return toPaymentDTO(row as Record<string, unknown>);
 }
 
 // Receipt data for PDF generation. Access: admin or the owning student.

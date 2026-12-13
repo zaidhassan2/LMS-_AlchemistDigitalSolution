@@ -123,7 +123,8 @@ export async function createAssignment(db: Db, role: Role, userId: string, input
   if (error) throw new HttpError(500, "Could not create assignment.");
 
   if (input.kind === "quiz" && input.questions?.length) {
-    const { error: qErr } = await db.from("quiz_questions").insert(
+    // Answer keys are service-role-only at the DB layer now; write via service.
+    const { error: qErr } = await serviceClient.from("quiz_questions").insert(
       input.questions.map((q, i) => ({
         assignment_id: asg.id, question: q.question, options: q.options,
         correct_index: q.correct_index, marks: q.marks, position: i + 1,
@@ -153,7 +154,10 @@ export async function listQuizQuestions(
   } else if (role === "instructor") {
     await assertCourseEditable(db, role, userId, asg.course_id as string);
   }
-  const { data, error } = await db.from("quiz_questions").select("*").eq("assignment_id", assignmentId).order("position");
+  // Authorization above is enforced with the caller's client; the answer key
+  // itself is then read with the service role so students never receive it.
+  const { data, error } = await serviceClient.from("quiz_questions")
+    .select("*").eq("assignment_id", assignmentId).order("position");
   if (error) throw error;
   return (data ?? []).map((q) => ({
     id: q.id as string,
@@ -225,7 +229,9 @@ export async function submitAssignment(
   if (existing) throw new HttpError(409, "You already submitted this assignment.");
 
   const isLate = new Date(asg.deadline as string).getTime() < Date.now();
-  const { data, error } = await db.from("submissions").insert({
+  // Trust-sensitive columns (is_late, submitted_at, score, status) are server
+  // written only; authenticated clients have no INSERT grant on submissions.
+  const { data, error } = await serviceClient.from("submissions").insert({
     assignment_id: assignmentId,
     student_id: userId,
     github_url: payload.github_url ?? null,
@@ -252,7 +258,7 @@ export async function gradeSubmission(
   const max = (asg.max_score as number) ?? 10;
   if (score > max) throw new HttpError(422, `Score cannot exceed ${max} marks.`);
 
-  const { data, error: upErr } = await db.from("submissions").update({
+  const { data, error: upErr } = await serviceClient.from("submissions").update({
     status: "graded", score, feedback, graded_by: userId, graded_at: new Date().toISOString(),
   }).eq("id", submissionId).select().single();
   if (upErr) throw new HttpError(500, "Could not grade submission.");
@@ -298,7 +304,7 @@ export async function submitQuizAttempt(
     .eq("assignment_id", assignmentId).eq("student_id", userId);
   if ((attempts ?? 0) >= MAX_QUIZ_ATTEMPTS) throw new HttpError(429, "Maximum quiz attempts reached.");
 
-  const { data: questions, error: qErr } = await db.from("quiz_questions").select("*").eq("assignment_id", assignmentId);
+  const { data: questions, error: qErr } = await serviceClient.from("quiz_questions").select("*").eq("assignment_id", assignmentId);
   if (qErr || !questions?.length) throw new HttpError(500, "Quiz has no questions.");
 
   // Score server-side
@@ -314,10 +320,22 @@ export async function submitQuizAttempt(
   const passScore = (asg.pass_score as number) ?? 5;
   const passed = score >= passScore;
 
-  const { error: aErr } = await db.from("quiz_attempts").insert({
-    assignment_id: assignmentId, student_id: userId, answers, score, passed,
+  // Server-scored inserts only; authenticated clients cannot write attempts.
+  // The DB function takes a per-(assignment,student) advisory lock, so the
+  // attempt limit cannot be bypassed by firing requests concurrently.
+  const { error: aErr } = await serviceClient.rpc("record_quiz_attempt", {
+    p_assignment: assignmentId,
+    p_student: userId,
+    p_answers: answers,
+    p_score: score,
+    p_passed: passed,
   });
-  if (aErr) throw new HttpError(500, "Could not record attempt.");
+  if (aErr) {
+    if ((aErr.message || "").includes("Maximum quiz attempts")) {
+      throw new HttpError(429, "Maximum quiz attempts reached.");
+    }
+    throw new HttpError(500, "Could not record attempt.");
+  }
 
   // Mirror into submissions so the grading UI shows the result. Students have
   // no write path to graded submissions — this is a privileged server write.

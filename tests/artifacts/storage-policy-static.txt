@@ -1,0 +1,10 @@
+== private Storage read policies (static review) ==
+PASS  lesson-videos direct reads are admin-only
+PASS  lesson-resources direct reads are admin-only
+PASS  submissions direct reads are admin-only
+PASS  receipts/certificates direct reads are admin-only
+PASS  hardening carries: create policy lesson_videos_read
+PASS  hardening carries: create policy lesson_resources_read
+PASS  hardening carries: create policy submissions_read
+PASS  hardening carries: create policy receipts_read
+== result: static policy shape OK (runtime Storage RLS NOT TESTED locally) ==

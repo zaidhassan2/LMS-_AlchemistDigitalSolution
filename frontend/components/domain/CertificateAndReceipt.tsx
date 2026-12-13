@@ -46,12 +46,6 @@ export function VerifyForm({
     listPublicCertificateCodes().then(setSampleCodes).catch(() => {});
   }, []);
 
-  useEffect(() => {
-    if (!initialCode) return;
-    handleLookup(initialCode);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialCode]);
-
   const handleLookup = async (raw: string) => {
     const cleaned = raw.trim().toUpperCase();
     if (!cleaned) {
@@ -73,6 +67,11 @@ export function VerifyForm({
     setResult(found);
     setChecked(true);
   };
+
+  useEffect(() => {
+    if (!initialCode) return;
+    void handleLookup(initialCode);
+  }, [initialCode]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

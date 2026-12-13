@@ -1,0 +1,983 @@
+{
+  "base": "http://localhost:4100/api/v1",
+  "results": [
+    {
+      "name": "no token is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=401 expected=401 {\"data\":null,\"error\":\"Authentication required.\"}"
+    },
+    {
+      "name": "malformed bearer token is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=401 expected=401 {\"data\":null,\"error\":\"Invalid or expired session.\"}"
+    },
+    {
+      "name": "expired token is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=401 expected=401 {\"data\":null,\"error\":\"Invalid or expired session.\"}"
+    },
+    {
+      "name": "token signed with wrong secret is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=401 expected=401 {\"data\":null,\"error\":\"Invalid or expired session.\"}"
+    },
+    {
+      "name": "alg=none token is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=401 expected=401 {\"data\":null,\"error\":\"Invalid or expired session.\"}"
+    },
+    {
+      "name": "student reads own session",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":{\"user\":{\"userId\":\"a0000000-0000-4000-8000-000000000004\",\"role\":\"student\",\"name\":\"student\",\"email\":\"student@forgeline.test\"},\"profile\":{\"id\":\"a0000000-0000-4000-8000-000000"
+    },
+    {
+      "name": "session response never includes password/hash",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"data\":{\"user\":{\"userId\":\"a0000000-0000-4000-8000-000000000004\",\"role\":\"student\",\"name\":\"student\",\""
+    },
+    {
+      "name": "valid token for nonexistent profile is 404, not auto-created",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Profile not found.\"}"
+    },
+    {
+      "name": "profile update accepts only allow-listed fields",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":{\"id\":\"a0000000-0000-4000-8000-000000000004\",\"full_name\":\"student\",\"email\":\"student@forgeline.test\",\"phone\":\"03001234567\",\"role\":\"student\",\"avatar_initials\":\"S\",\"avatar_col"
+    },
+    {
+      "name": "profile role cannot be mass-assigned",
+      "result": "PASS",
+      "severity": null,
+      "detail": "role=student"
+    },
+    {
+      "name": "profile id/email cannot be mass-assigned",
+      "result": "PASS",
+      "severity": null,
+      "detail": "a0000000-0000-4000-8000-000000000004/student@forgeline.test"
+    },
+    {
+      "name": "enrolled student opens own course",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":{\"id\":\"0c70d854-aed0-4c8d-9744-38307e9836bf\",\"slug\":\"mern-stack\",\"title\":\"Full Stack (MERN)\",\"category\":\"Development\",\"tag\":\"Most enrolled\",\"description\":\"Build production-"
+    },
+    {
+      "name": "student cannot open unenrolled course",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Course not found.\"}"
+    },
+    {
+      "name": "student cannot open another course",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Course not found.\"}"
+    },
+    {
+      "name": "student cannot open another instructor's draft course",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Course not found.\"}"
+    },
+    {
+      "name": "instructor can open own draft course",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":{\"id\":\"ef793e50-985a-48e0-8a30-ea72dcf1e9e1\",\"slug\":\"api-testing-course-mxjuh3ga\",\"title\":\"API Testing Course\",\"category\":\"Development\",\"tag\":\"\",\"description\":\"\",\"duration_"
+    },
+    {
+      "name": "courses list does not include unenrolled course",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":[{\"id\":\"0c70d854-aed0-4c8d-9744-38307e9836bf\",\"slug\":\"mern-stack\",\"title\":\"Full Stack (MERN)\",\"category\":\"Development\",\"tag\":\"Most enrolled\",\"description\":\"Build production"
+    },
+    {
+      "name": "courses list excludes drafts for students",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":[{\"id\":\"0c70d854-aed0-4c8d-9744-38307e9836bf\",\"slug\":\"mern-stack\",\"title\":\"Full Stack (MERN)\",\"category\":\"Development\",\"tag\":\"Most enrolled\",\"description\":\"Build production"
+    },
+    {
+      "name": "student opens enrolled published lesson",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":{\"id\":\"b0000000-0000-4000-8000-000000000201\",\"module_id\":\"b0000000-0000-4000-8000-000000000101\",\"course_id\":\"0c70d854-aed0-4c8d-9744-38307e9836bf\",\"lesson_number\":24,\"title"
+    },
+    {
+      "name": "student cannot open draft lesson",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Lesson not found.\"}"
+    },
+    {
+      "name": "student cannot open unenrolled lesson",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Lesson not found.\"}"
+    },
+    {
+      "name": "student lesson list excludes drafts",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":[{\"id\":\"b0000000-0000-4000-8000-000000000201\",\"module_id\":\"b0000000-0000-4000-8000-000000000101\",\"course_id\":\"0c70d854-aed0-4c8d-9744-38307e9836bf\",\"lesson_number\":24,\"titl"
+    },
+    {
+      "name": "student course lesson shell excludes unenrolled course",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":[],\"error\":null}"
+    },
+    {
+      "name": "student cannot obtain video URL for draft lesson",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Lesson not found.\"}"
+    },
+    {
+      "name": "student cannot obtain video URL for unenrolled lesson",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Lesson not found.\"}"
+    },
+    {
+      "name": "enrolled student can load quiz questions",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":[{\"id\":\"b0000000-0000-4000-8000-000000000501\",\"question\":\"What does useEffect run after?\",\"options\":[\"Render\",\"Commit\",\"Unmount\",\"State init\"],\"marks\":2},{\"id\":\"b0000000-00"
+    },
+    {
+      "name": "quiz answer key is absent from student response",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"data\":[{\"id\":\"b0000000-0000-4000-8000-000000000501\",\"question\":\"What does useEffect run after?\",\"options\":[\"Render\",\"Commit\",\"Unmount\",\"State init\"],\"marks\":2},{\"id\":\"b0000000-0000-4000-8000-000000000502\",\"question\":\"W"
+    },
+    {
+      "name": "unenrolled student cannot load quiz questions",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Assignment not found.\"}"
+    },
+    {
+      "name": "owning instructor receives answer key",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":[{\"id\":\"b0000000-0000-4000-8000-000000000501\",\"question\":\"What does useEffect run after?\",\"options\":[\"Render\",\"Commit\",\"Unmount\",\"State init\"],\"correct_index\":1,\"marks\":2},"
+    },
+    {
+      "name": "other instructor cannot load answer key (non-enumerating 404)",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Assignment not found.\"}"
+    },
+    {
+      "name": "assignment list is scoped to enrolled courses",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":[{\"id\":\"b0000000-0000-4000-8000-000000000402\",\"course_id\":\"0c70d854-aed0-4c8d-9744-38307e9836bf\",\"batch_id\":\"11111111-1111-4111-8111-111111111111\",\"module_id\":\"b0000000-000"
+    },
+    {
+      "name": "other student's assignment list is scoped",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":[{\"id\":\"b0000000-0000-4000-8000-000000000404\",\"course_id\":\"be2d1a7a-0518-4128-b8a8-5b1710e3d7cc\",\"batch_id\":\"33333333-3333-4333-8333-333333333333\",\"module_id\":\"b0000000-000"
+    },
+    {
+      "name": "student submission list contains only own rows",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":[{\"id\":\"b0000000-0000-4000-8000-000000000603\",\"assignment_id\":\"b0000000-0000-4000-8000-000000000405\",\"student_id\":\"a0000000-0000-4000-8000-000000000004\",\"status\":\"graded\",\""
+    },
+    {
+      "name": "owning instructor sees own-course submissions",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":[{\"id\":\"887fb83e-c381-4330-871b-d99ecd24aba7\",\"assignment_id\":\"b0000000-0000-4000-8000-000000000402\",\"student_id\":\"a0000000-0000-4000-8000-000000000005\",\"status\":\"submitted"
+    },
+    {
+      "name": "other instructor cannot see MERN submissions",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":[{\"id\":\"b9bdd986-8305-4e34-8700-4c304138d5c6\",\"assignment_id\":\"b0000000-0000-4000-8000-000000000403\",\"student_id\":\"a0000000-0000-4000-8000-000000000007\",\"status\":\"graded\",\""
+    },
+    {
+      "name": "student cannot access another student's submission file (non-enumerating 404)",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"No file on this submission.\"}"
+    },
+    {
+      "name": "owning student can obtain own submission file URL",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":{\"url\":\"http://localhost:4100/files/submissions/a0000000-0000-4000-8000-000000000007/7c54d4ee-b4d1-42d7-97db-2aa7495df103.pdf?exp=1797130767203&sig=28ba7b8aa0cf3c191c225af1"
+    },
+    {
+      "name": "owning instructor can obtain submission file URL",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":{\"url\":\"http://localhost:4100/files/submissions/a0000000-0000-4000-8000-000000000007/7c54d4ee-b4d1-42d7-97db-2aa7495df103.pdf?exp=1797130767231&sig=bfbe36925daba4bfc6fba65e"
+    },
+    {
+      "name": "other instructor cannot obtain submission file URL (non-enumerating 404)",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"No file on this submission.\"}"
+    },
+    {
+      "name": "admin can obtain any submission file URL",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":{\"url\":\"http://localhost:4100/files/submissions/a0000000-0000-4000-8000-000000000007/7c54d4ee-b4d1-42d7-97db-2aa7495df103.pdf?exp=1797130767264&sig=a124d2ccdf4e2b68b24d8899"
+    },
+    {
+      "name": "student cannot grade submissions",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=403 expected=403 {\"data\":null,\"error\":\"You do not have access to this resource.\"}"
+    },
+    {
+      "name": "other instructor cannot grade submission (non-enumerating 404)",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Submission not found.\"}"
+    },
+    {
+      "name": "already graded submission cannot be re-graded",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=409 expected=409 {\"data\":null,\"error\":\"Submission is already graded.\"}"
+    },
+    {
+      "name": "score above assignment maximum is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=422 expected=422 {\"data\":null,\"error\":\"Score cannot exceed 10 marks.\"}"
+    },
+    {
+      "name": "too-short feedback is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=400 expected=400 {\"data\":null,\"error\":\"Write short actionable feedback.\"}"
+    },
+    {
+      "name": "student certificate list is own only",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":[{\"id\":\"b0000000-0000-4000-8000-000000000b01\",\"certificate_code\":\"FGL-2026-0418\",\"student_id\":\"a0000000-0000-4000-8000-000000000004\",\"student_name\":\"student\",\"course_title\""
+    },
+    {
+      "name": "instructor certificate list is own courses only",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":[{\"id\":\"49313e8f-faa6-41bb-bcdc-0dad4f1a6f0a\",\"certificate_code\":\"FGL-2026-7820\",\"student_id\":\"a0000000-0000-4000-8000-000000000007\",\"student_name\":\"hira.shah\",\"course_titl"
+    },
+    {
+      "name": "owner can download own certificate PDF",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 %PDF-1.3\n%����\n7 0 obj\n<<\n/Type /Page\n/Parent 1 0 R\n/MediaBox [0 0 841.89 595.28]\n/Contents 5 0 R\n/Resources 6 0 R\n>>\nendobj\n6 0 obj\n<<\n/ProcSet [/PDF /Text /ImageB /ImageC /ImageI"
+    },
+    {
+      "name": "another student cannot download certificate PDF (non-enumerating 404)",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Certificate not found.\"}"
+    },
+    {
+      "name": "unrelated instructor cannot download certificate PDF (non-enumerating 404)",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Certificate not found.\"}"
+    },
+    {
+      "name": "owning instructor can download certificate PDF",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 %PDF-1.3\n%����\n7 0 obj\n<<\n/Type /Page\n/Parent 1 0 R\n/MediaBox [0 0 841.89 595.28]\n/Contents 5 0 R\n/Resources 6 0 R\n>>\nendobj\n6 0 obj\n<<\n/ProcSet [/PDF /Text /ImageB /ImageC /ImageI"
+    },
+    {
+      "name": "admin can download any certificate PDF",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 %PDF-1.3\n%����\n7 0 obj\n<<\n/Type /Page\n/Parent 1 0 R\n/MediaBox [0 0 841.89 595.28]\n/Contents 5 0 R\n/Resources 6 0 R\n>>\nendobj\n6 0 obj\n<<\n/ProcSet [/PDF /Text /ImageB /ImageC /ImageI"
+    },
+    {
+      "name": "public certificate verification works unauthenticated",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":{\"certificate_id\":\"FGL-2026-0418\",\"certificate_code\":\"FGL-2026-0418\",\"student_name\":\"student\",\"course_title\":\"Full Stack (MERN)\",\"batch_name\":\"MERN — Batch 04\",\"issue_date\""
+    },
+    {
+      "name": "public verification returns only safe fields",
+      "result": "PASS",
+      "severity": null,
+      "detail": "certificate_id,certificate_code,student_name,course_title,batch_name,issue_date,grade,status,instructor_name"
+    },
+    {
+      "name": "public verification does not leak email/phone/course internals",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"data\":{\"certificate_id\":\"FGL-2026-0418\",\"certificate_code\":\"FGL-2026-0418\",\"student_name\":\"student\",\"course_title\":\"Full Stack (MERN)\",\"batch_name\":\"MERN — Batch 04\",\"issue_date\":\"2 Dec 2026\",\"grade"
+    },
+    {
+      "name": "lowercase public certificate code is normalized",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":{\"certificate_id\":\"FGL-2026-0418\",\"certificate_code\":\"FGL-2026-0418\",\"student_name\":\"student\",\"course_title\":\"Full Stack (MERN)\",\"batch_name\":\"MERN — Batch 04\",\"issue_date\""
+    },
+    {
+      "name": "invalid certificate format is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=400 expected=400 {\"data\":null,\"error\":\"Invalid certificate ID format.\"}"
+    },
+    {
+      "name": "unknown certificate returns 404",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Certificate not found.\"}"
+    },
+    {
+      "name": "student receipt list is own only",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":[{\"id\":\"2f9ffd8f-995a-4964-864d-36ebd65fbec3\",\"receipt_no\":\"FGL-R-0016\",\"student_id\":\"a0000000-0000-4000-8000-000000000004\",\"batch_id\":\"11111111-1111-4111-8111-111111111111"
+    },
+    {
+      "name": "instructor cannot list fees",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=403 expected=403 {\"data\":null,\"error\":\"You do not have access to this resource.\"}"
+    },
+    {
+      "name": "student downloads own receipt",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 %PDF-1.3\n%����\n7 0 obj\n<<\n/Type /Page\n/Parent 1 0 R\n/MediaBox [0 0 595.28 841.89]\n/Contents 5 0 R\n/Resources 6 0 R\n>>\nendobj\n6 0 obj\n<<\n/ProcSet [/PDF /Text /ImageB /ImageC /ImageI"
+    },
+    {
+      "name": "student cannot download another student's receipt (non-enumerating 404)",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Receipt not found.\"}"
+    },
+    {
+      "name": "instructor cannot download a receipt",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=403 expected=403 {\"data\":null,\"error\":\"You do not have access to this resource.\"}"
+    },
+    {
+      "name": "admin downloads any receipt",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 %PDF-1.3\n%����\n7 0 obj\n<<\n/Type /Page\n/Parent 1 0 R\n/MediaBox [0 0 595.28 841.89]\n/Contents 5 0 R\n/Resources 6 0 R\n>>\nendobj\n6 0 obj\n<<\n/ProcSet [/PDF /Text /ImageB /ImageC /ImageI"
+    },
+    {
+      "name": "student cannot record payments",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=403 expected=403 {\"data\":null,\"error\":\"You do not have access to this resource.\"}"
+    },
+    {
+      "name": "instructor cannot record payments",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=403 expected=403 {\"data\":null,\"error\":\"You do not have access to this resource.\"}"
+    },
+    {
+      "name": "admin overpayment is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=422 expected=422 {\"data\":null,\"error\":\"Amount exceeds the outstanding balance\"}"
+    },
+    {
+      "name": "admin payment on unknown account is 404",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Payment account not found.\"}"
+    },
+    {
+      "name": "negative payment is rejected before RPC",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=400 expected=400 {\"data\":null,\"error\":\"Too small: expected number to be >0\"}"
+    },
+    {
+      "name": "participant can read own conversation",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":{\"messages\":[],\"has_more\":false},\"error\":null}"
+    },
+    {
+      "name": "stranger cannot read conversation messages",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=403 expected=403 {\"data\":null,\"error\":\"Not a participant.\"}"
+    },
+    {
+      "name": "stranger cannot post into conversation",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=403 expected=403 {\"data\":null,\"error\":\"Not a participant.\"}"
+    },
+    {
+      "name": "stranger cannot mark conversation read",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=403 expected=403 {\"data\":null,\"error\":\"Not a participant.\"}"
+    },
+    {
+      "name": "student cannot start chat with another student (non-enumerating 404)",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Recipient not found.\"}"
+    },
+    {
+      "name": "student cannot start chat with unrelated instructor (non-enumerating 404)",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Recipient not found.\"}"
+    },
+    {
+      "name": "instructor cannot start chat with unrelated student (non-enumerating 404)",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Recipient not found.\"}"
+    },
+    {
+      "name": "self-conversation is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=422 expected=422 {\"data\":null,\"error\":\"Cannot start a conversation with yourself.\"}"
+    },
+    {
+      "name": "message to nonexistent recipient is 404",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Recipient not found.\"}"
+    },
+    {
+      "name": "empty message is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=400 expected=400 {\"data\":null,\"error\":\"Message cannot be empty.\"}"
+    },
+    {
+      "name": "oversized message is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=400 expected=400 {\"data\":null,\"error\":\"Message is too long.\"}"
+    },
+    {
+      "name": "participant can send a message",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=201 expected=201 {\"data\":{\"id\":\"273883da-0d87-4e27-a995-8cf4f81e22f1\",\"conversation_id\":\"64850e57-1580-41ea-955e-497f4597a367\",\"thread_id\":\"64850e57-1580-41ea-955e-497f4597a367\",\"sender_id\":\"a00000"
+    },
+    {
+      "name": "student announcement list is scoped to batches",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":[{\"id\":\"68c8e3ba-6925-4d6e-9873-534ff2806f9a\",\"batch_id\":\"11111111-1111-4111-8111-111111111111\",\"author_id\":\"a0000000-0000-4000-8000-000000000002\",\"author_name\":\"instructor"
+    },
+    {
+      "name": "instructor announcement list is scoped to own batches",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":[{\"id\":\"b0000000-0000-4000-8000-000000000703\",\"batch_id\":\"22222222-2222-4222-8222-222222222222\",\"author_id\":\"a0000000-0000-4000-8000-000000000003\",\"author_name\":\"fatima.naz"
+    },
+    {
+      "name": "student cannot create announcements",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=403 expected=403 {\"data\":null,\"error\":\"You do not have access to this resource.\"}"
+    },
+    {
+      "name": "instructor cannot post to another instructor's batch (non-enumerating 404)",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Batch not found.\"}"
+    },
+    {
+      "name": "student cannot mark invisible announcement read",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Announcement not found.\"}"
+    },
+    {
+      "name": "student can mark own announcement read",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":{\"ok\":true},\"error\":null}"
+    },
+    {
+      "name": "owning instructor can create announcement",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=201 expected=201 {\"data\":{\"id\":\"783241b1-615b-4a46-a74a-66d9c15c3827\",\"batch_id\":\"11111111-1111-4111-8111-111111111111\",\"author_id\":\"a0000000-0000-4000-8000-000000000002\",\"author_name\":\"instructor\""
+    },
+    {
+      "name": "student batch list is own only",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":[{\"id\":\"11111111-1111-4111-8111-111111111111\",\"name\":\"MERN — Batch 04\",\"course_id\":\"0c70d854-aed0-4c8d-9744-38307e9836bf\",\"instructor_id\":\"a0000000-0000-4000-8000-000000000"
+    },
+    {
+      "name": "instructor batch list is own only",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":[{\"id\":\"22222222-2222-4222-8222-222222222222\",\"name\":\"UI/UX — Batch 03\",\"course_id\":\"5f1e570d-c644-441d-9e49-d49800e410d4\",\"instructor_id\":\"a0000000-0000-4000-8000-00000000"
+    },
+    {
+      "name": "student roster is self only",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":[{\"enrollment\":{\"id\":\"03a5f1c7-d2ae-4373-917c-33477b976081\",\"student_id\":\"a0000000-0000-4000-8000-000000000004\",\"batch_id\":\"11111111-1111-4111-8111-111111111111\",\"course_id"
+    },
+    {
+      "name": "student cannot read unenrolled batch roster",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Batch not found.\"}"
+    },
+    {
+      "name": "other instructor cannot read roster (non-enumerating 404)",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Batch not found.\"}"
+    },
+    {
+      "name": "student cannot mark attendance",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=403 expected=403 {\"data\":null,\"error\":\"You do not have access to this resource.\"}"
+    },
+    {
+      "name": "other instructor cannot mark attendance (non-enumerating 404)",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Batch not found.\"}"
+    },
+    {
+      "name": "student attendance view does not leak roster",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":[],\"error\":null}"
+    },
+    {
+      "name": "instructor can read own attendance",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":[{\"student_id\":\"a0000000-0000-4000-8000-000000000004\",\"student_name\":\"student\",\"attendance_pct\":83,\"sessions\":[{\"date\":\"01 Dec 2026\",\"status\":\"unmarked\"},{\"date\":\"04 Dec 20"
+    },
+    {
+      "name": "invalid attendance date is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=400 expected=400 {\"data\":null,\"error\":\"Invalid session date.\"}"
+    },
+    {
+      "name": "attendance for non-enrolled student is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Student is not enrolled in this batch.\"}"
+    },
+    {
+      "name": "student cannot create a course",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=403 expected=403 {\"data\":null,\"error\":\"You do not have access to this resource.\"}"
+    },
+    {
+      "name": "other instructor cannot edit course",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=403 expected=403 {\"data\":null,\"error\":\"You can only edit your own courses.\"}"
+    },
+    {
+      "name": "owning instructor can patch own course",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":{\"id\":\"0c70d854-aed0-4c8d-9744-38307e9836bf\",\"slug\":\"mern-stack\",\"title\":\"Full Stack (MERN)\",\"category\":\"Development\",\"tag\":\"Most enrolled\",\"description\":\"Build production-"
+    },
+    {
+      "name": "instructor_id cannot be reassigned by instructor patch",
+      "result": "PASS",
+      "severity": null,
+      "detail": "instructor_id=a0000000-0000-4000-8000-000000000002"
+    },
+    {
+      "name": "partial lesson update preserves omitted fields",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":{\"id\":\"b0000000-0000-4000-8000-000000000202\",\"module_id\":\"b0000000-0000-4000-8000-000000000102\",\"course_id\":\"0c70d854-aed0-4c8d-9744-38307e9836bf\",\"lesson_number\":1,\"title\""
+    },
+    {
+      "name": "student cannot create module",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=403 expected=403 {\"data\":null,\"error\":\"You do not have access to this resource.\"}"
+    },
+    {
+      "name": "other instructor cannot create module",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=403 expected=403 {\"data\":null,\"error\":\"You can only edit your own courses.\"}"
+    },
+    {
+      "name": "module with lessons cannot be deleted",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=409 expected=409 {\"data\":null,\"error\":\"Module has 1 lesson. Move or delete them first.\"}"
+    },
+    {
+      "name": "reorder requires exact course ids",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=400 expected=400 {\"data\":null,\"error\":\"ordered_ids must contain each module id exactly once.\"}"
+    },
+    {
+      "name": "student cannot create assignment",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=403 expected=403 {\"data\":null,\"error\":\"You do not have access to this resource.\"}"
+    },
+    {
+      "name": "pass mark above max marks is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=422 expected=422 {\"data\":null,\"error\":\"Pass mark cannot exceed max marks.\"}"
+    },
+    {
+      "name": "past deadline is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=422 expected=422 {\"data\":null,\"error\":\"Deadline must be in the future.\"}"
+    },
+    {
+      "name": "other instructor cannot create assignment",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=403 expected=403 {\"data\":null,\"error\":\"You can only edit your own courses.\"}"
+    },
+    {
+      "name": "student cannot read admin analytics",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=403 expected=403 {\"data\":null,\"error\":\"You do not have access to this resource.\"}"
+    },
+    {
+      "name": "student cannot read instructor analytics",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=403 expected=403 {\"data\":null,\"error\":\"You do not have access to this resource.\"}"
+    },
+    {
+      "name": "instructor analytics works",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":{\"to_grade\":0,\"active_batches\":2,\"active_students\":2,\"recent_messages\":[{\"body\":\"QA audit probe 1797130708030\",\"sent_at\":\"2026-12-13T02:58:28.036422+00:00\",\"sender_name\":\"s"
+    },
+    {
+      "name": "instructor analytics contains no unrelated UI/UX batch",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"data\":{\"to_grade\":0,\"active_batches\":2,\"active_students\":2,\"recent_messages\":[{\"body\":\"QA audit probe 1797130708030\",\"sent_at\":\"2026-12-13T02:58:28.036422+00:00\",\"sender_name\":\"student\"},{\"body\":\"Wi"
+    },
+    {
+      "name": "admin analytics works",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":{\"to_grade\":0,\"active_batches\":3,\"active_students\":4,\"recent_messages\":[{\"body\":\"QA audit probe 1797130708030\",\"sent_at\":\"2026-12-13T02:58:28.036422+00:00\",\"sender_name\":\"s"
+    },
+    {
+      "name": "wrong extension is rejected for thumbnails",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=422 expected=422 {\"data\":null,\"error\":\"Unsupported file. Allowed: JPG, PNG or WebP image up to 2 MB.\"}"
+    },
+    {
+      "name": "wrong MIME is rejected for resources",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=422 expected=422 {\"data\":null,\"error\":\"Unsupported file. Allowed: PDF, DOCX, PPTX or ZIP up to 20 MB.\"}"
+    },
+    {
+      "name": "wrong MIME is rejected for submissions",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=422 expected=422 {\"data\":null,\"error\":\"Unsupported file. Allowed: PDF or ZIP file up to 20 MB.\"}"
+    },
+    {
+      "name": "oversized thumbnail is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=422 expected=422 {\"data\":null,\"error\":\"File is too large.\"}"
+    },
+    {
+      "name": "cross-instructor resource upload is rejected before storage (non-enumerating 404)",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Lesson not found.\"}"
+    },
+    {
+      "name": "student resource upload is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=403 expected=403 {\"data\":null,\"error\":\"You do not have access to this resource.\"}"
+    },
+    {
+      "name": "thumbnail upload to another instructor's course is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=403 expected=403 {\"data\":null,\"error\":\"You can only edit your own courses.\"}"
+    },
+    {
+      "name": "student thumbnail upload is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=403 expected=403 {\"data\":null,\"error\":\"You do not have access to this resource.\"}"
+    },
+    {
+      "name": "valid PDF submission is accepted",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=201 expected=201 {\"data\":{\"id\":\"d102268e-04bb-40d1-90b0-27a23ac74af1\",\"assignment_id\":\"b0000000-0000-4000-8000-000000000403\",\"student_id\":\"a0000000-0000-4000-8000-000000000005\",\"status\":\"submitted\""
+    },
+    {
+      "name": "server sets submission owner and status",
+      "result": "PASS",
+      "severity": null,
+      "detail": "student=a0000000-0000-4000-8000-000000000005 status=submitted"
+    },
+    {
+      "name": "duplicate submission is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=409 expected=409 {\"data\":null,\"error\":\"You already submitted this assignment.\"}"
+    },
+    {
+      "name": "owner gets signed submission URL",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":{\"url\":\"http://localhost:4100/files/submissions/a0000000-0000-4000-8000-000000000005/a0edd4f4-3dbb-4d3b-958d-c2cc62910ef8.pdf?exp=1797130769049&sig=cd6b63c6af95c924945802b9"
+    },
+    {
+      "name": "signed submission URL serves the file",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200"
+    },
+    {
+      "name": "private file without signature is blocked",
+      "result": "PASS",
+      "severity": null,
+      "detail": "http://localhost:4100/files/submissions/a0000000-0000-4000-8000-000000000005/a0edd4f4-3dbb-4d3b-958d-c2cc62910ef8.pdf"
+    },
+    {
+      "name": "private file with tampered signature is blocked",
+      "result": "PASS",
+      "severity": null,
+      "detail": "tampered signature"
+    },
+    {
+      "name": "private file with valid but expired signature is blocked",
+      "result": "PASS",
+      "severity": null,
+      "detail": "expired signature"
+    },
+    {
+      "name": "other student cannot get new submission file URL (non-enumerating 404)",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"No file on this submission.\"}"
+    },
+    {
+      "name": "owning instructor can get new submission file URL",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":{\"url\":\"http://localhost:4100/files/submissions/a0000000-0000-4000-8000-000000000005/a0edd4f4-3dbb-4d3b-958d-c2cc62910ef8.pdf?exp=1797130769089&sig=e7b7f4d50e0b37c0befa4bd1"
+    },
+    {
+      "name": "other instructor cannot get new submission file URL (non-enumerating 404)",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"No file on this submission.\"}"
+    },
+    {
+      "name": "submitting a quiz through assignment upload is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=400 expected=400 {\"data\":null,\"error\":\"Quizzes are submitted via the quiz endpoint.\"}"
+    },
+    {
+      "name": "unenrolled student cannot submit (non-enumerating 404)",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Assignment not found.\"}"
+    },
+    {
+      "name": "non-GitHub submission link is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=422 expected=422 {\"data\":null,\"error\":\"Must be an https://github.com/... link.\"}"
+    },
+    {
+      "name": "quiz attempt limit cannot be bypassed concurrently",
+      "result": "PASS",
+      "severity": null,
+      "detail": "success=3 limited=3 statuses=200,200,200,429,429,429"
+    },
+    {
+      "name": "client-supplied score/passed/student are ignored",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"score\":0,\"max_score\":10,\"pass_score\":6,\"passed\":false,\"correct\":{\"b0000000-0000-4000-8000-000000000501\":false,\"b0000000-0000-4000-8000-000000000502\":false,\"b0000000-0000-4000-8000-000000000503\":fals"
+    },
+    {
+      "name": "server never returns the answer key",
+      "result": "PASS",
+      "severity": null,
+      "detail": "response scan"
+    },
+    {
+      "name": "unknown API route is 404 JSON",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Not found.\"}"
+    },
+    {
+      "name": "invalid UUID path is 400",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=400 expected=400 {\"data\":null,\"error\":\"Invalid UUID\"}"
+    },
+    {
+      "name": "SQL-injection-shaped path is 400",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=400 expected=400 {\"data\":null,\"error\":\"Invalid UUID\"}"
+    },
+    {
+      "name": "invalid query limit is rejected",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=400 expected=400 {\"data\":null,\"error\":\"Too big: expected number to be <=100\"}"
+    },
+    {
+      "name": "malformed JSON returns 400, not 500",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=400 {\"data\":null,\"error\":\"Invalid request body.\"}"
+    },
+    {
+      "name": "oversized body returns 413, not 500",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=413 {\"data\":null,\"error\":\"Request body is too large.\"}"
+    },
+    {
+      "name": "unsupported method returns 404 JSON",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=404 expected=404 {\"data\":null,\"error\":\"Not found.\"}"
+    },
+    {
+      "name": "x-powered-by header is hidden",
+      "result": "PASS",
+      "severity": null,
+      "detail": "x-powered-by absent"
+    },
+    {
+      "name": "nosniff header is present",
+      "result": "PASS",
+      "severity": null,
+      "detail": "nosniff"
+    },
+    {
+      "name": "frameguard header is present",
+      "result": "PASS",
+      "severity": null,
+      "detail": "SAMEORIGIN"
+    },
+    {
+      "name": "HSTS header is present",
+      "result": "PASS",
+      "severity": null,
+      "detail": "max-age=31536000; includeSubDomains"
+    },
+    {
+      "name": "request id is returned",
+      "result": "PASS",
+      "severity": null,
+      "detail": "f9ed82ed-ee6f-4edb-9969-f8fe90c8c357"
+    },
+    {
+      "name": "configured origin is allowed by CORS",
+      "result": "PASS",
+      "severity": null,
+      "detail": "http://localhost:3001 → http://localhost:3001"
+    },
+    {
+      "name": "untrusted origin receives no CORS grant",
+      "result": "PASS",
+      "severity": null,
+      "detail": "ACAO=null"
+    },
+    {
+      "name": "public catalog is unauthenticated",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 expected=200 {\"data\":{\"courses\":[{\"id\":\"5f1e570d-c644-441d-9e49-d49800e410d4\",\"slug\":\"ui-ux-design\",\"title\":\"UI/UX Design\",\"category\":\"Design\",\"tag\":\"New cohort\",\"description\":\"Design systems, "
+    },
+    {
+      "name": "public catalog exposes no video URLs",
+      "result": "PASS",
+      "severity": null,
+      "detail": "lessons=7"
+    },
+    {
+      "name": "public catalog exposes no resources/storage paths",
+      "result": "PASS",
+      "severity": null,
+      "detail": "resources empty"
+    },
+    {
+      "name": "public catalog exposes no instructor email/phone",
+      "result": "PASS",
+      "severity": null,
+      "detail": "PII absent"
+    },
+    {
+      "name": "public catalog excludes draft courses",
+      "result": "PASS",
+      "severity": null,
+      "detail": "drafts absent"
+    },
+    {
+      "name": "public catalog contains no answer keys or secrets",
+      "result": "PASS",
+      "severity": null,
+      "detail": "raw scan"
+    }
+  ],
+  "warnings": [
+    {
+      "name": "seeded enrollment lessons_total does not match published lesson count",
+      "detail": "[{\"id\":\"a131197b-c87b-47dd-8cd1-8124d5be43cb\",\"student_id\":\"a0000000-0000-4000-8000-000000000006\",\"course_id\":\"be2d1a7a-0518-4128-b8a8-5b1710e3d7cc\",\"lessons_completed\":12,\"lessons_total\":22},{\"id\":\"03a5f1c7-d2ae-4373-917c-33477b976081\",\"student_id\":\"a0000000-0000-4000-8000-000000000004\",\"course_id\":\"0c70d854-aed0-4c8d-9744-38307e9836bf\",\"lessons_completed\":1,\"lessons_total\":30},{\"id\":\"83d42351-f5d2-44bb-8a18-453a155c5f87\",\"student_id\":\"a0000000-0000-4000-8000-000000000005\",\"course_id\":\"5f1e570d"
+    }
+  ]
+}

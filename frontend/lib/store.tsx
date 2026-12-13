@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Announcement,
@@ -206,10 +206,13 @@ export function AppProvider({
   const [searchQuery, setSearchQuery] = useState("");
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  const scope: Scope = session
-    ? { role: session.role, userId: session.userId }
-    : FALLBACK_SCOPE;
-  scopeRef.current = scope;
+  const scope: Scope = useMemo(
+    () => (session ? { role: session.role, userId: session.userId } : FALLBACK_SCOPE),
+    [session]
+  );
+  useEffect(() => {
+    scopeRef.current = scope;
+  }, [scope]);
 
   const pushToast = (title: string, tone: ToastMessage["tone"] = "mint") => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -226,29 +229,12 @@ export function AppProvider({
   useEffect(() => {
     registerToastHandler(pushToast);
     return () => registerToastHandler(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const refresh = async () => {
     const s = scopeRef.current;
-    const [
-      p,
-      peers,
-      c,
-      b,
-      enr,
-      mods,
-      les,
-      prog,
-      asg,
-      subs,
-      pays,
-      anns,
-      msgs,
-      certs,
-      sched,
-      stats,
-    ] = await Promise.all([
+    // allSettled: one failing endpoint must not blank the whole dashboard.
+    const results = await Promise.allSettled([
       studentsApi.listAllProfiles(s),
       messagesApi.listMessagePeers(s),
       coursesApi.listCourses(s),
@@ -266,6 +252,49 @@ export function AppProvider({
       analyticsApi.listScheduleEvents(s),
       analyticsApi.getDashboardStats(s),
     ]);
+    const pick = <T,>(i: number, fallback: T): T =>
+      results[i].status === "fulfilled"
+        ? (results[i] as PromiseFulfilledResult<T>).value
+        : fallback;
+    const emptyStats = {
+      toGradeCount: 0,
+      pendingDuesPkr: 0,
+    };
+    const [
+      p,
+      peers,
+      c,
+      b,
+      enr,
+      mods,
+      les,
+      prog,
+      asg,
+      subs,
+      pays,
+      anns,
+      msgs,
+      certs,
+      sched,
+      stats,
+    ] = [
+      pick(0, [] as Profile[]),
+      pick(1, [] as Profile[]),
+      pick(2, [] as Course[]),
+      pick(3, [] as Batch[]),
+      pick(4, [] as Enrollment[]),
+      pick(5, [] as Module[]),
+      pick(6, [] as Lesson[]),
+      pick(7, [] as LessonProgress[]),
+      pick(8, [] as Assignment[]),
+      pick(9, [] as Submission[]),
+      pick(10, [] as Payment[]),
+      pick(11, [] as (Announcement & { is_read: boolean })[]),
+      pick(12, [] as Message[]),
+      pick(13, [] as Certificate[]),
+      pick(14, [] as ScheduleEvent[]),
+      pick(15, emptyStats as Awaited<ReturnType<typeof analyticsApi.getDashboardStats>>),
+    ];
 
     setProfiles(p);
     setMessagePeers(peers);
@@ -286,13 +315,17 @@ export function AppProvider({
     setPendingDues(stats.pendingDuesPkr);
 
     // Quiz questions for quiz-type assignments visible to this scope
-    const quizMap: Record<string, QuizQuestion[]> = {};
-    for (const a of asg) {
-      if (a.kind === "quiz") {
-        quizMap[a.id] = await assignmentsApi.listQuizQuestions(a.id);
-      }
-    }
-    setQuizQuestions(quizMap);
+    const quizIds = asg.filter((a) => a.kind === "quiz").map((a) => a.id);
+    const quizEntries = await Promise.all(
+      quizIds.map(async (id) => {
+        try {
+          return [id, await assignmentsApi.listQuizQuestions(id)] as const;
+        } catch {
+          return [id, [] as QuizQuestion[]] as const;
+        }
+      })
+    );
+    setQuizQuestions(Object.fromEntries(quizEntries));
 
     // Bell dropdown: derive items from real unread data (announcements,
     // direct messages, grading queue, fee dues) instead of static fixtures.
@@ -384,7 +417,11 @@ export function AppProvider({
         role: result.user.role as Role,
         userId: result.user.userId,
       };
-      await refresh();
+      try {
+        await refresh();
+      } catch {
+        // Partial data is better than a stuck loading screen.
+      }
       if (!cancelled) setSessionReady(true);
     })();
     return () => {

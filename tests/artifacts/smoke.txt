@@ -1,0 +1,6 @@
+== Forgeline API smoke test → http://localhost:4100/api/v1 ==
+  ✅ GET /health → 200
+  ✅ unauth /auth/me → 401
+  ✅ public verify → safe fields only
+  ⚠️  SUPABASE_URL not set — skipping live password-grant auth tests.
+== 3 passed, 0 failed ==

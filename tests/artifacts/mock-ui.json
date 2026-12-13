@@ -1,0 +1,977 @@
+{
+  "base": "http://localhost:3001",
+  "mode": "mock/demo",
+  "results": [
+    {
+      "name": "public landing page loads",
+      "result": "PASS",
+      "severity": null,
+      "detail": "http://localhost:3001/"
+    },
+    {
+      "name": "unauthenticated student route redirects to login",
+      "result": "PASS",
+      "severity": null,
+      "detail": "http://localhost:3001/login?next=%2Fstudent"
+    },
+    {
+      "name": "public certificate verification page renders",
+      "result": "PASS",
+      "severity": null,
+      "detail": "Skip to content | Forgeline | Courses | How it works | Verify certificate | Sign in | Apply for Batch 05 | Back to Forgeline Academy | Certificate Verification |  | Public lookup f"
+    },
+    {
+      "name": "student can sign in and reach dashboard",
+      "result": "PASS",
+      "severity": null,
+      "detail": "http://localhost:3001/student via UI form"
+    },
+    {
+      "name": "student is blocked from /admin",
+      "result": "PASS",
+      "severity": null,
+      "detail": "http://localhost:3001/unauthorized"
+    },
+    {
+      "name": "student /student renders a heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 h1=\"Let's pick up where you left off, Hamza\""
+    },
+    {
+      "name": "student /student has no page/runtime errors",
+      "result": "PASS",
+      "severity": null,
+      "detail": "[]"
+    },
+    {
+      "name": "student /student has no missing accessible names",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"unlabeledInputs\": [], \"unnamedButtons\": [], \"unnamedLinks\": []}"
+    },
+    {
+      "name": "student /student has exactly one h1 and a main landmark",
+      "result": "PASS",
+      "severity": null,
+      "detail": "h1=1 main=True"
+    },
+    {
+      "name": "student /student/classes renders a heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 h1='My Classes'"
+    },
+    {
+      "name": "student /student/classes has no page/runtime errors",
+      "result": "PASS",
+      "severity": null,
+      "detail": "[]"
+    },
+    {
+      "name": "student /student/classes has no missing accessible names",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"unlabeledInputs\": [], \"unnamedButtons\": [], \"unnamedLinks\": []}"
+    },
+    {
+      "name": "student /student/classes has exactly one h1 and a main landmark",
+      "result": "PASS",
+      "severity": null,
+      "detail": "h1=1 main=True"
+    },
+    {
+      "name": "student /student/schedule renders a heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 h1='Schedule'"
+    },
+    {
+      "name": "student /student/schedule has no page/runtime errors",
+      "result": "PASS",
+      "severity": null,
+      "detail": "[]"
+    },
+    {
+      "name": "student /student/schedule has no missing accessible names",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"unlabeledInputs\": [], \"unnamedButtons\": [], \"unnamedLinks\": []}"
+    },
+    {
+      "name": "student /student/schedule has exactly one h1 and a main landmark",
+      "result": "PASS",
+      "severity": null,
+      "detail": "h1=1 main=True"
+    },
+    {
+      "name": "student /student/assignments renders a heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 h1='Assignments'"
+    },
+    {
+      "name": "student /student/assignments has no page/runtime errors",
+      "result": "PASS",
+      "severity": null,
+      "detail": "[]"
+    },
+    {
+      "name": "student /student/assignments has no missing accessible names",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"unlabeledInputs\": [], \"unnamedButtons\": [], \"unnamedLinks\": []}"
+    },
+    {
+      "name": "student /student/assignments has exactly one h1 and a main landmark",
+      "result": "PASS",
+      "severity": null,
+      "detail": "h1=1 main=True"
+    },
+    {
+      "name": "student /student/messages renders a heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 h1='Messages'"
+    },
+    {
+      "name": "student /student/messages has no page/runtime errors",
+      "result": "PASS",
+      "severity": null,
+      "detail": "[]"
+    },
+    {
+      "name": "student /student/messages has no missing accessible names",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"unlabeledInputs\": [], \"unnamedButtons\": [], \"unnamedLinks\": []}"
+    },
+    {
+      "name": "student /student/messages has exactly one h1 and a main landmark",
+      "result": "PASS",
+      "severity": null,
+      "detail": "h1=1 main=True"
+    },
+    {
+      "name": "student /student/certificate renders a heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 h1='Certificate'"
+    },
+    {
+      "name": "student /student/certificate has no page/runtime errors",
+      "result": "PASS",
+      "severity": null,
+      "detail": "[]"
+    },
+    {
+      "name": "student /student/certificate has no missing accessible names",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"unlabeledInputs\": [], \"unnamedButtons\": [], \"unnamedLinks\": []}"
+    },
+    {
+      "name": "student /student/certificate has exactly one h1 and a main landmark",
+      "result": "PASS",
+      "severity": null,
+      "detail": "h1=1 main=True"
+    },
+    {
+      "name": "student /student/settings renders a heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 h1='Settings'"
+    },
+    {
+      "name": "student /student/settings has no page/runtime errors",
+      "result": "PASS",
+      "severity": null,
+      "detail": "[]"
+    },
+    {
+      "name": "student /student/settings has no missing accessible names",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"unlabeledInputs\": [], \"unnamedButtons\": [], \"unnamedLinks\": []}"
+    },
+    {
+      "name": "student /student/settings has exactly one h1 and a main landmark",
+      "result": "PASS",
+      "severity": null,
+      "detail": "h1=1 main=True"
+    },
+    {
+      "name": "instructor can sign in and reach dashboard",
+      "result": "PASS",
+      "severity": null,
+      "detail": "http://localhost:3001/instructor via demo API (UI role selector is disabled without SHOW_DEMO_LOGINS)"
+    },
+    {
+      "name": "instructor is blocked from /admin",
+      "result": "PASS",
+      "severity": null,
+      "detail": "http://localhost:3001/unauthorized"
+    },
+    {
+      "name": "instructor /instructor renders a heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 h1='Instructor Dashboard'"
+    },
+    {
+      "name": "instructor /instructor has no page/runtime errors",
+      "result": "PASS",
+      "severity": null,
+      "detail": "[]"
+    },
+    {
+      "name": "instructor /instructor has no missing accessible names",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"unlabeledInputs\": [], \"unnamedButtons\": [], \"unnamedLinks\": []}"
+    },
+    {
+      "name": "instructor /instructor has exactly one h1 and a main landmark",
+      "result": "PASS",
+      "severity": null,
+      "detail": "h1=1 main=True"
+    },
+    {
+      "name": "instructor /instructor/courses renders a heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 h1='Courses'"
+    },
+    {
+      "name": "instructor /instructor/courses has no page/runtime errors",
+      "result": "PASS",
+      "severity": null,
+      "detail": "[]"
+    },
+    {
+      "name": "instructor /instructor/courses has no missing accessible names",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"unlabeledInputs\": [], \"unnamedButtons\": [], \"unnamedLinks\": []}"
+    },
+    {
+      "name": "instructor /instructor/courses has exactly one h1 and a main landmark",
+      "result": "PASS",
+      "severity": null,
+      "detail": "h1=1 main=True"
+    },
+    {
+      "name": "instructor /instructor/assignments renders a heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 h1='Assignments'"
+    },
+    {
+      "name": "instructor /instructor/assignments has no page/runtime errors",
+      "result": "PASS",
+      "severity": null,
+      "detail": "[]"
+    },
+    {
+      "name": "instructor /instructor/assignments has no missing accessible names",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"unlabeledInputs\": [], \"unnamedButtons\": [], \"unnamedLinks\": []}"
+    },
+    {
+      "name": "instructor /instructor/assignments has exactly one h1 and a main landmark",
+      "result": "PASS",
+      "severity": null,
+      "detail": "h1=1 main=True"
+    },
+    {
+      "name": "instructor /instructor/grading renders a heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 h1='Grading'"
+    },
+    {
+      "name": "instructor /instructor/grading has no page/runtime errors",
+      "result": "PASS",
+      "severity": null,
+      "detail": "[]"
+    },
+    {
+      "name": "instructor /instructor/grading has no missing accessible names",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"unlabeledInputs\": [], \"unnamedButtons\": [], \"unnamedLinks\": []}"
+    },
+    {
+      "name": "instructor /instructor/grading has exactly one h1 and a main landmark",
+      "result": "PASS",
+      "severity": null,
+      "detail": "h1=1 main=True"
+    },
+    {
+      "name": "instructor /instructor/announcements renders a heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 h1='Announcements'"
+    },
+    {
+      "name": "instructor /instructor/announcements has no page/runtime errors",
+      "result": "PASS",
+      "severity": null,
+      "detail": "[]"
+    },
+    {
+      "name": "instructor /instructor/announcements has no missing accessible names",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"unlabeledInputs\": [], \"unnamedButtons\": [], \"unnamedLinks\": []}"
+    },
+    {
+      "name": "instructor /instructor/announcements has exactly one h1 and a main landmark",
+      "result": "PASS",
+      "severity": null,
+      "detail": "h1=1 main=True"
+    },
+    {
+      "name": "instructor /instructor/messages renders a heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 h1='Messages'"
+    },
+    {
+      "name": "instructor /instructor/messages has no page/runtime errors",
+      "result": "PASS",
+      "severity": null,
+      "detail": "[]"
+    },
+    {
+      "name": "instructor /instructor/messages has no missing accessible names",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"unlabeledInputs\": [], \"unnamedButtons\": [], \"unnamedLinks\": []}"
+    },
+    {
+      "name": "instructor /instructor/messages has exactly one h1 and a main landmark",
+      "result": "PASS",
+      "severity": null,
+      "detail": "h1=1 main=True"
+    },
+    {
+      "name": "instructor /instructor/settings renders a heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 h1='Settings'"
+    },
+    {
+      "name": "instructor /instructor/settings has no page/runtime errors",
+      "result": "PASS",
+      "severity": null,
+      "detail": "[]"
+    },
+    {
+      "name": "instructor /instructor/settings has no missing accessible names",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"unlabeledInputs\": [], \"unnamedButtons\": [], \"unnamedLinks\": []}"
+    },
+    {
+      "name": "instructor /instructor/settings has exactly one h1 and a main landmark",
+      "result": "PASS",
+      "severity": null,
+      "detail": "h1=1 main=True"
+    },
+    {
+      "name": "admin can sign in and reach dashboard",
+      "result": "PASS",
+      "severity": null,
+      "detail": "http://localhost:3001/admin via demo API (UI role selector is disabled without SHOW_DEMO_LOGINS)"
+    },
+    {
+      "name": "admin is blocked from /student",
+      "result": "PASS",
+      "severity": null,
+      "detail": "http://localhost:3001/unauthorized"
+    },
+    {
+      "name": "admin /admin renders a heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 h1='Academy Overview'"
+    },
+    {
+      "name": "admin /admin has no page/runtime errors",
+      "result": "PASS",
+      "severity": null,
+      "detail": "[]"
+    },
+    {
+      "name": "admin /admin has no missing accessible names",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"unlabeledInputs\": [], \"unnamedButtons\": [], \"unnamedLinks\": []}"
+    },
+    {
+      "name": "admin /admin has exactly one h1 and a main landmark",
+      "result": "PASS",
+      "severity": null,
+      "detail": "h1=1 main=True"
+    },
+    {
+      "name": "admin /admin/students renders a heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 h1='Students'"
+    },
+    {
+      "name": "admin /admin/students has no page/runtime errors",
+      "result": "PASS",
+      "severity": null,
+      "detail": "[]"
+    },
+    {
+      "name": "admin /admin/students has no missing accessible names",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"unlabeledInputs\": [], \"unnamedButtons\": [], \"unnamedLinks\": []}"
+    },
+    {
+      "name": "admin /admin/students has exactly one h1 and a main landmark",
+      "result": "PASS",
+      "severity": null,
+      "detail": "h1=1 main=True"
+    },
+    {
+      "name": "admin /admin/instructors renders a heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 h1='Instructors'"
+    },
+    {
+      "name": "admin /admin/instructors has no page/runtime errors",
+      "result": "PASS",
+      "severity": null,
+      "detail": "[]"
+    },
+    {
+      "name": "admin /admin/instructors has no missing accessible names",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"unlabeledInputs\": [], \"unnamedButtons\": [], \"unnamedLinks\": []}"
+    },
+    {
+      "name": "admin /admin/instructors has exactly one h1 and a main landmark",
+      "result": "PASS",
+      "severity": null,
+      "detail": "h1=1 main=True"
+    },
+    {
+      "name": "admin /admin/batches renders a heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 h1='Batches'"
+    },
+    {
+      "name": "admin /admin/batches has no page/runtime errors",
+      "result": "PASS",
+      "severity": null,
+      "detail": "[]"
+    },
+    {
+      "name": "admin /admin/batches has no missing accessible names",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"unlabeledInputs\": [], \"unnamedButtons\": [], \"unnamedLinks\": []}"
+    },
+    {
+      "name": "admin /admin/batches has exactly one h1 and a main landmark",
+      "result": "PASS",
+      "severity": null,
+      "detail": "h1=1 main=True"
+    },
+    {
+      "name": "admin /admin/courses renders a heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 h1='Courses'"
+    },
+    {
+      "name": "admin /admin/courses has no page/runtime errors",
+      "result": "PASS",
+      "severity": null,
+      "detail": "[]"
+    },
+    {
+      "name": "admin /admin/courses has no missing accessible names",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"unlabeledInputs\": [], \"unnamedButtons\": [], \"unnamedLinks\": []}"
+    },
+    {
+      "name": "admin /admin/courses has exactly one h1 and a main landmark",
+      "result": "PASS",
+      "severity": null,
+      "detail": "h1=1 main=True"
+    },
+    {
+      "name": "admin /admin/fees renders a heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 h1='Fees & Instalments'"
+    },
+    {
+      "name": "admin /admin/fees has no page/runtime errors",
+      "result": "PASS",
+      "severity": null,
+      "detail": "[]"
+    },
+    {
+      "name": "admin /admin/fees has no missing accessible names",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"unlabeledInputs\": [], \"unnamedButtons\": [], \"unnamedLinks\": []}"
+    },
+    {
+      "name": "admin /admin/fees has exactly one h1 and a main landmark",
+      "result": "PASS",
+      "severity": null,
+      "detail": "h1=1 main=True"
+    },
+    {
+      "name": "admin /admin/announcements renders a heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 h1='Announcements'"
+    },
+    {
+      "name": "admin /admin/announcements has no page/runtime errors",
+      "result": "PASS",
+      "severity": null,
+      "detail": "[]"
+    },
+    {
+      "name": "admin /admin/announcements has no missing accessible names",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"unlabeledInputs\": [], \"unnamedButtons\": [], \"unnamedLinks\": []}"
+    },
+    {
+      "name": "admin /admin/announcements has exactly one h1 and a main landmark",
+      "result": "PASS",
+      "severity": null,
+      "detail": "h1=1 main=True"
+    },
+    {
+      "name": "admin /admin/messages renders a heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 h1='Messages'"
+    },
+    {
+      "name": "admin /admin/messages has no page/runtime errors",
+      "result": "PASS",
+      "severity": null,
+      "detail": "[]"
+    },
+    {
+      "name": "admin /admin/messages has no missing accessible names",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"unlabeledInputs\": [], \"unnamedButtons\": [], \"unnamedLinks\": []}"
+    },
+    {
+      "name": "admin /admin/messages has exactly one h1 and a main landmark",
+      "result": "PASS",
+      "severity": null,
+      "detail": "h1=1 main=True"
+    },
+    {
+      "name": "admin /admin/settings renders a heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "status=200 h1='Settings'"
+    },
+    {
+      "name": "admin /admin/settings has no page/runtime errors",
+      "result": "PASS",
+      "severity": null,
+      "detail": "[]"
+    },
+    {
+      "name": "admin /admin/settings has no missing accessible names",
+      "result": "PASS",
+      "severity": null,
+      "detail": "{\"unlabeledInputs\": [], \"unnamedButtons\": [], \"unnamedLinks\": []}"
+    },
+    {
+      "name": "admin /admin/settings has exactly one h1 and a main landmark",
+      "result": "PASS",
+      "severity": null,
+      "detail": "h1=1 main=True"
+    },
+    {
+      "name": "mobile 390px layout has no horizontal overflow",
+      "result": "PASS",
+      "severity": null,
+      "detail": "overflow=0px"
+    },
+    {
+      "name": "mobile page keeps a visible heading",
+      "result": "PASS",
+      "severity": null,
+      "detail": "My Classes"
+    }
+  ],
+  "details": {
+    "student": {
+      "/student": {
+        "status": 200,
+        "h1": "Let's pick up where you left off, Hamza",
+        "errors": [],
+        "a11y": {
+          "h1Count": 1,
+          "unlabeledInputs": [],
+          "unnamedButtons": [],
+          "unnamedLinks": [],
+          "missingAlt": [],
+          "hasSkipLink": true,
+          "mainLandmark": true,
+          "lang": "en"
+        }
+      },
+      "/student/classes": {
+        "status": 200,
+        "h1": "My Classes",
+        "errors": [],
+        "a11y": {
+          "h1Count": 1,
+          "unlabeledInputs": [],
+          "unnamedButtons": [],
+          "unnamedLinks": [],
+          "missingAlt": [],
+          "hasSkipLink": true,
+          "mainLandmark": true,
+          "lang": "en"
+        }
+      },
+      "/student/schedule": {
+        "status": 200,
+        "h1": "Schedule",
+        "errors": [],
+        "a11y": {
+          "h1Count": 1,
+          "unlabeledInputs": [],
+          "unnamedButtons": [],
+          "unnamedLinks": [],
+          "missingAlt": [],
+          "hasSkipLink": true,
+          "mainLandmark": true,
+          "lang": "en"
+        }
+      },
+      "/student/assignments": {
+        "status": 200,
+        "h1": "Assignments",
+        "errors": [],
+        "a11y": {
+          "h1Count": 1,
+          "unlabeledInputs": [],
+          "unnamedButtons": [],
+          "unnamedLinks": [],
+          "missingAlt": [],
+          "hasSkipLink": true,
+          "mainLandmark": true,
+          "lang": "en"
+        }
+      },
+      "/student/messages": {
+        "status": 200,
+        "h1": "Messages",
+        "errors": [],
+        "a11y": {
+          "h1Count": 1,
+          "unlabeledInputs": [],
+          "unnamedButtons": [],
+          "unnamedLinks": [],
+          "missingAlt": [],
+          "hasSkipLink": true,
+          "mainLandmark": true,
+          "lang": "en"
+        }
+      },
+      "/student/certificate": {
+        "status": 200,
+        "h1": "Certificate",
+        "errors": [],
+        "a11y": {
+          "h1Count": 1,
+          "unlabeledInputs": [],
+          "unnamedButtons": [],
+          "unnamedLinks": [],
+          "missingAlt": [],
+          "hasSkipLink": true,
+          "mainLandmark": true,
+          "lang": "en"
+        }
+      },
+      "/student/settings": {
+        "status": 200,
+        "h1": "Settings",
+        "errors": [],
+        "a11y": {
+          "h1Count": 1,
+          "unlabeledInputs": [],
+          "unnamedButtons": [],
+          "unnamedLinks": [],
+          "missingAlt": [],
+          "hasSkipLink": true,
+          "mainLandmark": true,
+          "lang": "en"
+        }
+      }
+    },
+    "instructor": {
+      "/instructor": {
+        "status": 200,
+        "h1": "Instructor Dashboard",
+        "errors": [],
+        "a11y": {
+          "h1Count": 1,
+          "unlabeledInputs": [],
+          "unnamedButtons": [],
+          "unnamedLinks": [],
+          "missingAlt": [],
+          "hasSkipLink": true,
+          "mainLandmark": true,
+          "lang": "en"
+        }
+      },
+      "/instructor/courses": {
+        "status": 200,
+        "h1": "Courses",
+        "errors": [],
+        "a11y": {
+          "h1Count": 1,
+          "unlabeledInputs": [],
+          "unnamedButtons": [],
+          "unnamedLinks": [],
+          "missingAlt": [],
+          "hasSkipLink": true,
+          "mainLandmark": true,
+          "lang": "en"
+        }
+      },
+      "/instructor/assignments": {
+        "status": 200,
+        "h1": "Assignments",
+        "errors": [],
+        "a11y": {
+          "h1Count": 1,
+          "unlabeledInputs": [],
+          "unnamedButtons": [],
+          "unnamedLinks": [],
+          "missingAlt": [],
+          "hasSkipLink": true,
+          "mainLandmark": true,
+          "lang": "en"
+        }
+      },
+      "/instructor/grading": {
+        "status": 200,
+        "h1": "Grading",
+        "errors": [],
+        "a11y": {
+          "h1Count": 1,
+          "unlabeledInputs": [],
+          "unnamedButtons": [],
+          "unnamedLinks": [],
+          "missingAlt": [],
+          "hasSkipLink": true,
+          "mainLandmark": true,
+          "lang": "en"
+        }
+      },
+      "/instructor/announcements": {
+        "status": 200,
+        "h1": "Announcements",
+        "errors": [],
+        "a11y": {
+          "h1Count": 1,
+          "unlabeledInputs": [],
+          "unnamedButtons": [],
+          "unnamedLinks": [],
+          "missingAlt": [],
+          "hasSkipLink": true,
+          "mainLandmark": true,
+          "lang": "en"
+        }
+      },
+      "/instructor/messages": {
+        "status": 200,
+        "h1": "Messages",
+        "errors": [],
+        "a11y": {
+          "h1Count": 1,
+          "unlabeledInputs": [],
+          "unnamedButtons": [],
+          "unnamedLinks": [],
+          "missingAlt": [],
+          "hasSkipLink": true,
+          "mainLandmark": true,
+          "lang": "en"
+        }
+      },
+      "/instructor/settings": {
+        "status": 200,
+        "h1": "Settings",
+        "errors": [],
+        "a11y": {
+          "h1Count": 1,
+          "unlabeledInputs": [],
+          "unnamedButtons": [],
+          "unnamedLinks": [],
+          "missingAlt": [],
+          "hasSkipLink": true,
+          "mainLandmark": true,
+          "lang": "en"
+        }
+      }
+    },
+    "admin": {
+      "/admin": {
+        "status": 200,
+        "h1": "Academy Overview",
+        "errors": [],
+        "a11y": {
+          "h1Count": 1,
+          "unlabeledInputs": [],
+          "unnamedButtons": [],
+          "unnamedLinks": [],
+          "missingAlt": [],
+          "hasSkipLink": true,
+          "mainLandmark": true,
+          "lang": "en"
+        }
+      },
+      "/admin/students": {
+        "status": 200,
+        "h1": "Students",
+        "errors": [],
+        "a11y": {
+          "h1Count": 1,
+          "unlabeledInputs": [],
+          "unnamedButtons": [],
+          "unnamedLinks": [],
+          "missingAlt": [],
+          "hasSkipLink": true,
+          "mainLandmark": true,
+          "lang": "en"
+        }
+      },
+      "/admin/instructors": {
+        "status": 200,
+        "h1": "Instructors",
+        "errors": [],
+        "a11y": {
+          "h1Count": 1,
+          "unlabeledInputs": [],
+          "unnamedButtons": [],
+          "unnamedLinks": [],
+          "missingAlt": [],
+          "hasSkipLink": true,
+          "mainLandmark": true,
+          "lang": "en"
+        }
+      },
+      "/admin/batches": {
+        "status": 200,
+        "h1": "Batches",
+        "errors": [],
+        "a11y": {
+          "h1Count": 1,
+          "unlabeledInputs": [],
+          "unnamedButtons": [],
+          "unnamedLinks": [],
+          "missingAlt": [],
+          "hasSkipLink": true,
+          "mainLandmark": true,
+          "lang": "en"
+        }
+      },
+      "/admin/courses": {
+        "status": 200,
+        "h1": "Courses",
+        "errors": [],
+        "a11y": {
+          "h1Count": 1,
+          "unlabeledInputs": [],
+          "unnamedButtons": [],
+          "unnamedLinks": [],
+          "missingAlt": [],
+          "hasSkipLink": true,
+          "mainLandmark": true,
+          "lang": "en"
+        }
+      },
+      "/admin/fees": {
+        "status": 200,
+        "h1": "Fees & Instalments",
+        "errors": [],
+        "a11y": {
+          "h1Count": 1,
+          "unlabeledInputs": [],
+          "unnamedButtons": [],
+          "unnamedLinks": [],
+          "missingAlt": [],
+          "hasSkipLink": true,
+          "mainLandmark": true,
+          "lang": "en"
+        }
+      },
+      "/admin/announcements": {
+        "status": 200,
+        "h1": "Announcements",
+        "errors": [],
+        "a11y": {
+          "h1Count": 1,
+          "unlabeledInputs": [],
+          "unnamedButtons": [],
+          "unnamedLinks": [],
+          "missingAlt": [],
+          "hasSkipLink": true,
+          "mainLandmark": true,
+          "lang": "en"
+        }
+      },
+      "/admin/messages": {
+        "status": 200,
+        "h1": "Messages",
+        "errors": [],
+        "a11y": {
+          "h1Count": 1,
+          "unlabeledInputs": [],
+          "unnamedButtons": [],
+          "unnamedLinks": [],
+          "missingAlt": [],
+          "hasSkipLink": true,
+          "mainLandmark": true,
+          "lang": "en"
+        }
+      },
+      "/admin/settings": {
+        "status": 200,
+        "h1": "Settings",
+        "errors": [],
+        "a11y": {
+          "h1Count": 1,
+          "unlabeledInputs": [],
+          "unnamedButtons": [],
+          "unnamedLinks": [],
+          "missingAlt": [],
+          "hasSkipLink": true,
+          "mainLandmark": true,
+          "lang": "en"
+        }
+      }
+    }
+  }
+}

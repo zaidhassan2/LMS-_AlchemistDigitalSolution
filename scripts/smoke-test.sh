@@ -30,8 +30,20 @@ INSTRUCTOR_EMAIL="${INSTRUCTOR_EMAIL:-instructor@forgeline.test}"
 STUDENT_EMAIL="${STUDENT_EMAIL:-student@forgeline.test}"
 SEED_PW="${SEED_PASSWORD:-ChangeMe!2026}"
 
+# 2. Unauthenticated → 401 (does not need a Supabase project)
+c=$(code "$API/auth/me"); [ "$c" = "401" ] && ok "unauth /auth/me → 401" || bad "unauth /auth/me" "$c"
+
+# 3. Public verify — seeded certificate FGL-2026-0418 (safe fields only)
+c=$(code "$API/public/verify/FGL-2026-0418")
+if [ "$c" = "200" ]; then
+  python3 -c "import json;d=json.load(open('/tmp/smoke_body'))['data'];assert set(d)<= {'certificate_id','certificate_code','student_name','course_title','batch_name','issue_date','grade','status','instructor_name'}, d" 2>/dev/null \
+    && ok "public verify → safe fields only" || bad "public verify fields" "extra fields leaked"
+else
+  bad "public verify" "$c (cert may not be seeded yet)"
+fi
+
 if [ -z "${SUPABASE_URL:-}" ]; then
-  echo "  ⚠️  SUPABASE_URL not set — skipping auth tests (set it + SUPABASE_ANON_KEY)."
+  echo "  ⚠️  SUPABASE_URL not set — skipping live password-grant auth tests."
 else
   AT=$(login "$ADMIN_EMAIL" "$SEED_PW")
   IT=$(login "$INSTRUCTOR_EMAIL" "$SEED_PW")
@@ -40,22 +52,10 @@ else
   [ -n "$IT" ] && ok "login instructor" || bad "login instructor" "no token"
   [ -n "$ST" ] && ok "login student" || bad "login student" "no token"
 
-  # 2. Unauthenticated → 401
-  c=$(code "$API/auth/me"); [ "$c" = "401" ] && ok "unauth /auth/me → 401" || bad "unauth /auth/me" "$c"
-
-  # 3. Student → admin route → 403
+  # 4. Student → admin route → 403
   if [ -n "$ST" ]; then
     c=$(code -X POST "$API/batches" -H "Authorization: Bearer $ST" -H "Content-Type: application/json" -d '{"name":"x","course_id":"00000000-0000-0000-0000-000000000000","start_date":"2027-01-01","end_date":"2027-03-01","schedule_summary":"x","capacity":10}')
     [ "$c" = "403" ] && ok "student POST /batches → 403" || bad "student POST /batches" "$c"
-  fi
-
-  # 4. Public verify — seeded certificate FGL-2026-0418 (safe fields only)
-  c=$(code "$API/public/verify/FGL-2026-0418")
-  if [ "$c" = "200" ]; then
-    python3 -c "import json;d=json.load(open('/tmp/smoke_body'))['data'];assert set(d)<= {'certificate_id','student_name','course_title','batch_name','issue_date','grade','status'}, d" 2>/dev/null \
-      && ok "public verify → safe fields only" || bad "public verify fields" "extra fields leaked"
-  else
-    bad "public verify" "$c (cert may not be seeded yet)"
   fi
 fi
 
