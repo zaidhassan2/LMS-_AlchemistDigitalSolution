@@ -291,11 +291,15 @@ export function ClassHeroBanner({
   lessonsLabel,
   nextLabel,
   playHref,
+  avatars = [],
+  peerCount = 0,
 }: {
   title: string;
   lessonsLabel: string;
   nextLabel: string;
   playHref: string;
+  avatars?: string[];
+  peerCount?: number;
 }) {
   return (
     <section
@@ -312,22 +316,28 @@ export function ClassHeroBanner({
           </h2>
           <p className="text-[16px] text-white/85 mt-2">{lessonsLabel}</p>
 
-          <div className="flex items-center gap-3 mt-5">
-            <div className="flex -space-x-2">
-              {["HR", "MI", "US", "FN"].map((ini, i) => (
-                <span
-                  key={ini}
-                  className="w-8 h-8 rounded-pill border-2 border-electric bg-surface text-ink text-[11px] font-bold inline-flex items-center justify-center"
-                  style={{ zIndex: 4 - i }}
-                >
-                  {ini}
+          {(avatars.length > 0 || peerCount > 0) && (
+            <div className="flex items-center gap-3 mt-5">
+              {avatars.length > 0 && (
+                <div className="flex -space-x-2">
+                  {avatars.slice(0, 4).map((ini, i) => (
+                    <span
+                      key={ini}
+                      className="w-8 h-8 rounded-pill border-2 border-electric bg-surface text-ink text-[11px] font-bold inline-flex items-center justify-center"
+                      style={{ zIndex: 4 - i }}
+                    >
+                      {ini}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {peerCount > 0 && (
+                <span className="text-[14px] font-medium text-white/90">
+                  +{peerCount} classmates
                 </span>
-              ))}
+              )}
             </div>
-            <span className="text-[14px] font-medium text-white/90">
-              +27 classmates
-            </span>
-          </div>
+          )}
         </div>
 
         <div className="relative w-full md:w-[300px] h-[175px] rounded-[18px] overflow-hidden border-2 border-white/25 shrink-0">

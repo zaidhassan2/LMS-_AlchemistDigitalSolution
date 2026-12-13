@@ -22,6 +22,7 @@ export default function StudentClassesPage() {
     lessonProgress,
     messages,
     profiles,
+    batches,
     currentProfile,
     sendMessage,
     searchQuery,
@@ -59,6 +60,15 @@ export default function StudentClassesPage() {
     (c) => c.id === primaryEnrollment?.course_id
   );
   const primaryBatchId = primaryEnrollment?.batch_id;
+  const primaryBatch = batches.find((b) => b.id === primaryBatchId);
+  const batchInstructor = primaryBatch
+    ? profiles.find((p) => p.id === primaryBatch.instructor_id)
+    : undefined;
+  const peerAvatars = [
+    batchInstructor?.avatar_initials,
+    currentProfile.avatar_initials,
+  ].filter((x): x is string => Boolean(x));
+  const peerCount = Math.max(0, (primaryBatch?.student_count ?? 1) - 1);
 
   const courseLessons = primaryCourse
     ? lessonsByCourse[primaryCourse.id] ?? []
@@ -135,6 +145,8 @@ export default function StudentClassesPage() {
                 ? `/student/player/${nextLesson.id}`
                 : "/student/certificate"
             }
+            avatars={peerAvatars}
+            peerCount={peerCount}
           />
 
           {/* Continue lessons + Task progress donut */}
