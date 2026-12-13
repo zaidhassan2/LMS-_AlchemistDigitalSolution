@@ -661,6 +661,48 @@ create trigger trg_guard_profile_role
   before update on public.profiles
   for each row execute function public.guard_profile_role();
 
+-- Account approval workflow ---------------------------------------------------
+-- Public signups (student OR instructor) start 'pending' and stay banned until
+-- an admin approves. Admin-created and seeded accounts remain 'approved'.
+do $$
+begin
+  create type public.account_status as enum ('pending', 'approved', 'rejected');
+exception when duplicate_object then null;
+end $$;
+
+alter table public.profiles
+  add column if not exists status public.account_status not null default 'approved',
+  add column if not exists signup_note text not null default '',
+  add column if not exists rejection_reason text,
+  add column if not exists reviewed_by uuid references public.profiles (id),
+  add column if not exists reviewed_at timestamptz;
+
+create index if not exists profiles_status_idx on public.profiles (status);
+
+-- Same EPQ problem as role: RLS WITH CHECK cannot reliably pin these columns.
+-- Non-admin callers may never change approval fields; service-role calls
+-- (auth.uid() null) and admins are unaffected.
+create or replace function public.guard_profile_status()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null
+     and not public.is_admin()
+     and (new.status is distinct from old.status
+          or new.signup_note is distinct from old.signup_note
+          or new.rejection_reason is distinct from old.rejection_reason
+          or new.reviewed_by is distinct from old.reviewed_by
+          or new.reviewed_at is distinct from old.reviewed_at) then
+    raise exception 'Registration status cannot be changed';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists trg_guard_profile_status on public.profiles;
+create trigger trg_guard_profile_status
+  before update on public.profiles
+  for each row execute function public.guard_profile_status();
+
 -- courses --------------------------------------------------------------------
 drop policy if exists courses_select on public.courses;
 create policy courses_select on public.courses for select to authenticated
@@ -1190,6 +1232,14 @@ values
   ('submissions', 'submissions', false),
   ('receipts-certificates', 'receipts-certificates', false)
 on conflict (id) do nothing;
+
+-- Per-bucket upload limits enforced by Supabase Storage itself (defense in
+-- depth behind the API's own file rules). Idempotent updates.
+update storage.buckets set file_size_limit = 62914560, allowed_mime_types = '{video/mp4,video/webm}' where id = 'lesson-videos';
+update storage.buckets set file_size_limit = 20971520, allowed_mime_types = '{application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/zip,application/x-zip-compressed}' where id = 'lesson-resources';
+update storage.buckets set file_size_limit = 20971520, allowed_mime_types = '{application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/zip,application/x-zip-compressed,image/png,image/jpeg}' where id = 'submissions';
+update storage.buckets set file_size_limit = 20971520, allowed_mime_types = '{application/pdf,image/png,image/jpeg}' where id = 'receipts-certificates';
+update storage.buckets set file_size_limit = 2097152, allowed_mime_types = '{image/jpeg,image/png,image/webp}' where id = 'thumbnails';
 
 -- thumbnails: public read; instructor/admin write
 drop policy if exists thumbnails_public_read on storage.objects;

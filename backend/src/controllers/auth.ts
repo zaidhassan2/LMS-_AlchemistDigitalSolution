@@ -16,6 +16,7 @@ import {
   registerPublicSchema,
   registerInstructorSchema,
 } from "../validation/schemas";
+import { sendRegistrationEmail } from "../services/mailer";
 
 export async function me(req: AuthedRequest, res: Response) {
   const profile = await getProfile(req.db, req.userId);
@@ -50,12 +51,26 @@ export async function register(req: AuthedRequest, res: Response) {
   res.status(201).json({ data: { profile, temporary_password }, error: null });
 }
 
-// Public self-registration — students only. Any "role" field in the body is
-// rejected by the strict schema; admin can never self-register.
+// Public self-registration — student or instructor. The account is created
+// banned + 'pending'; an admin must approve before sign-in is possible.
+// The response is deliberately generic (no profile, no role echo) so the
+// endpoint cannot be used to enumerate accounts.
 export async function registerPublic(req: AuthedRequest, res: Response) {
   const input = parseBody(registerPublicSchema, req.body);
-  const { profile } = await registerPublicService(input);
-  res.status(201).json({ data: { profile }, error: null });
+  const { userId } = await registerPublicService(input);
+  // Await the send — Vercel freezes the function after the response. A mail
+  // failure must not fail the registration.
+  await sendRegistrationEmail({
+    kind: "received",
+    to: input.email,
+    name: input.full_name,
+    role: input.role,
+  }).catch(() => ({ email_sent: false }));
+  console.log(`[auth] registration request ${userId} (${input.role})`);
+  res.status(201).json({
+    data: { message: "Request received. You will get an email once an admin reviews it." },
+    error: null,
+  });
 }
 
 // Admin-only instructor creation.

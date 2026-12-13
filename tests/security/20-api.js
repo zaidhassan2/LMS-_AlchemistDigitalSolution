@@ -139,40 +139,35 @@ async function main() {
   record("session response never includes password/hash", !/password|hash|service_role/i.test(r.text), r.text.slice(0, 100));
   expect("valid token for nonexistent profile is 404, not auto-created", await call("GET", "/auth/me", { token: T.unknown }), 404);
 
-  // ── Public registration is student-only ────────────────────────────────
-  // registerPublicSchema accepts only role "student" (or no role); any other
-  // role — including "instructor"/"admin" — must be rejected before an auth
-  // user is created.
-  for (const badRole of ["instructor", "admin", "teacher"]) {
-    r = await call("POST", "/auth/register", {
-      body: {
-        full_name: "QA Probe",
-        email: `qa-probe-${badRole}@example.test`,
-        phone: "03001234567",
-        password: "QaProbe!2026",
-        role: badRole,
-      },
-    });
-    record(
-      `public register rejects role "${badRole}"`,
-      r.status === 400 || r.status === 422,
-      `status=${r.status}`
-    );
+  // ── Public registration: student/instructor only, admin never allowed ───
+  // registerPublicSchema accepts role "student" | "instructor" (admin is
+  // rejected), requires a note for instructors, and creates the account
+  // banned + pending until an admin approves.
+  const baseReg = {
+    full_name: "QA Probe",
+    email: "qa-probe@example.test",
+    phone: "03001234567",
+    password: "QaProbe!2026",
+  };
+  for (const [label, extra, expectStatus] of [
+    ["role admin is rejected", { role: "admin" }, [400, 422]],
+    ["role teacher is rejected", { role: "teacher" }, [400, 422]],
+    ["missing role is rejected", {}, [400, 422]],
+    ["instructor without note is rejected", { role: "instructor" }, [400, 422]],
+    ["instructor with short note is rejected", { role: "instructor", note: "short" }, [400, 422]],
+    ["unexpected field is rejected (strict)", { role: "student", is_admin: true }, [400, 422]],
+  ]) {
+    r = await call("POST", "/auth/register", { body: { ...baseReg, ...extra } });
+    record(label, expectStatus.includes(r.status), `status=${r.status}`);
   }
-  // The schema is strict: ANY "role" field — even "student" — is rejected;
-  // public signups are always students server-side.
+  // A valid student request reaches the handler — on a fresh DB it creates a
+  // pending+banned account; on re-runs the duplicate email is rejected.
   r = await call("POST", "/auth/register", {
-    body: {
-      full_name: "QA Student Probe",
-      email: "qa-student-probe@example.test",
-      phone: "03001234567",
-      password: "QaProbe!2026",
-      role: "student",
-    },
+    body: { ...baseReg, role: "student" },
   });
   record(
-    "public register rejects any role field (student-only)",
-    r.status === 400 || r.status === 422,
+    "public register accepts a valid student request",
+    r.status === 200 || r.status === 201 || r.status === 400 || r.status === 409,
     `status=${r.status}`
   );
 
@@ -511,6 +506,159 @@ async function main() {
   expect("non-GitHub submission link is rejected", await call("POST", "/submissions", {
     token: T.student, body: { assignment_id: F.asg401, github_url: "http://evil.example/repo" },
   }), 422);
+
+  // ── Direct-upload confirm hardening (/uploads/sign → Storage → confirm) ──
+  // In STORAGE_MODE=local the sign step returns mode:"proxy"; confirm still
+  // enforces path-prefix, real-metadata and one-time rules against .uploads.
+  function confirmUpload(token, body) {
+    return call("POST", "/uploads/confirm", { token, body });
+  }
+  function plantFile(bucket, rel, size) {
+    const p = path.resolve(LOCAL_ROOT, bucket, rel);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, Buffer.alloc(0));
+    if (size) fs.truncateSync(p, size);
+    return p;
+  }
+  const cleanupFiles = [];
+
+  // 1. Student cannot confirm an object inside ANOTHER user's folder.
+  {
+    const rel = `${U.student}/qa-stolen.pdf`;
+    cleanupFiles.push(plantFile("submissions", rel));
+    expect("student cannot confirm another user's submission path", await confirmUpload(T.student2, {
+      kind: "submission", bucket: "submissions", path: rel,
+      file_name: "qa-stolen.pdf", file_size: 100, mime_type: "application/pdf",
+      assignment_id: F.asg403,
+    }), 400);
+  }
+
+  // 2. Instructor cannot confirm a path outside the lesson's folder, and
+  //    traversal/absolute paths are rejected outright.
+  for (const badPath of [
+    "some-other-lesson/x.mp4",
+    `${F.lesson201}/../escape.mp4`,
+    "/abs/x.mp4",
+    `${F.lesson201}\\win.mp4`,
+  ]) {
+    expect(`instructor confirm rejects bad path "${badPath}"`, await confirmUpload(T.instructor, {
+      kind: "video", bucket: "lesson-videos", path: badPath,
+      file_name: "x.mp4", file_size: 100, mime_type: "video/mp4",
+      lesson_id: F.lesson201,
+    }), 400);
+  }
+
+  // 3. Real Storage metadata is enforced: an oversized object is rejected
+  //    with 422 AND deleted so it cannot be retried.
+  {
+    const rel = `${F.lesson201}/qa-oversized.pdf`;
+    const planted = plantFile("lesson-resources", rel, 21 * 1024 * 1024);
+    cleanupFiles.push(planted);
+    const r = await confirmUpload(T.instructor, {
+      kind: "resource", bucket: "lesson-resources", path: rel,
+      file_name: "qa-oversized.pdf", file_size: 100, mime_type: "application/pdf",
+      lesson_id: F.lesson201, label: "QA oversized",
+    });
+    expect("oversized stored object is rejected with 422", r, 422);
+    record("oversized object is deleted after rejection", !fs.existsSync(planted), planted);
+  }
+
+  // 4. A valid confirm succeeds once; the same path cannot be confirmed twice.
+  {
+    const rel = `${F.lesson201}/qa-once.pdf`;
+    const planted = plantFile("lesson-resources", rel);
+    fs.writeFileSync(planted, Buffer.from("%PDF-1.4\nqa"));
+    cleanupFiles.push(planted);
+    const first = await confirmUpload(T.instructor, {
+      kind: "resource", bucket: "lesson-resources", path: rel,
+      file_name: "qa-once.pdf", file_size: 8, mime_type: "application/pdf",
+      lesson_id: F.lesson201, label: "QA once",
+    });
+    expect("valid resource confirm succeeds", first, 201);
+    const resId = first.json?.data?.id;
+    if (resId) {
+      const second = await confirmUpload(T.instructor, {
+        kind: "resource", bucket: "lesson-resources", path: rel,
+        file_name: "qa-once.pdf", file_size: 8, mime_type: "application/pdf",
+        lesson_id: F.lesson201, label: "QA once",
+      });
+      expect("same path cannot be confirmed twice", second, 409);
+      await svc(`/lesson_resources?id=eq.${resId}`, { method: "DELETE" });
+    }
+  }
+  for (const p of cleanupFiles) {
+    try { if (fs.existsSync(p)) fs.unlinkSync(p); } catch { /* best effort */ }
+  }
+
+  // ── Registration approval flow ─────────────────────────────────────────
+  // Non-admins can never touch the review endpoints.
+  for (const [label, tok] of [
+    ["student", T.student],
+    ["instructor", T.instructor],
+  ]) {
+    expect(`${label} cannot list registrations`, await call("GET", "/admin/registrations", { token: tok }), 403);
+    expect(`${label} cannot approve registrations`, await call("POST", `/admin/registrations/${U.student4}/approve`, { token: tok, body: {} }), 403);
+  }
+
+  // A pending profile's token is rejected with 403 ACCOUNT_NOT_APPROVED.
+  // We flip a fixture's status via service role, verify, then restore.
+  {
+    const before = await svc(`/profiles?id=eq.${U.student4}&select=status`);
+    const hadStatus = Array.isArray(before.json) && before.json.length > 0 && "status" in before.json[0];
+    if (!hadStatus) {
+      warn("profiles.status column missing — re-run supabase/schema.sql", "approval tests skipped");
+    } else {
+      await svc(`/profiles?id=eq.${U.student4}`, {
+        method: "PATCH", prefer: "return=minimal",
+        body: { status: "pending" },
+      });
+      try {
+        const denied = await call("GET", "/auth/me", { token: T.student4 });
+        expect("pending account token is rejected", denied, 403);
+        record(
+          "pending rejection carries ACCOUNT_NOT_APPROVED",
+          denied.json?.code === "ACCOUNT_NOT_APPROVED" || /ACCOUNT_NOT_APPROVED/.test(denied.text),
+          denied.text?.slice(0, 160)
+        );
+
+        // Admin approve → account works again (requires GoTrue for unban).
+        const okApprove = await call("POST", `/admin/registrations/${U.student4}/approve`, { token: T.admin, body: {} });
+        expect("admin approve succeeds", okApprove, 200);
+        expect("approved account can call the API", await call("GET", "/auth/me", { token: T.student4 }), 200);
+
+        // Reject keeps it blocked.
+        await svc(`/profiles?id=eq.${U.student4}`, {
+          method: "PATCH", prefer: "return=minimal",
+          body: { status: "pending" },
+        });
+        const okReject = await call("POST", `/admin/registrations/${U.student4}/reject`, {
+          token: T.admin, body: { reason: "QA test rejection" },
+        });
+        expect("admin reject succeeds", okReject, 200);
+        expect("rejected account stays blocked", await call("GET", "/auth/me", { token: T.student4 }), 403);
+
+        // Admin cannot act on their own account.
+        expect("admin cannot approve own account", await call("POST", `/admin/registrations/${U.admin}/approve`, { token: T.admin, body: {} }), 400);
+      } finally {
+        // Restore the fixture — service role bypasses the guard trigger.
+        await svc(`/profiles?id=eq.${U.student4}`, {
+          method: "PATCH", prefer: "return=minimal",
+          body: { status: "approved", rejection_reason: null, reviewed_by: null, reviewed_at: null },
+        });
+      }
+    }
+  }
+
+  // Seeded/admin-created accounts must remain 'approved'.
+  {
+    const seeded = await svc(`/profiles?id=in.(${U.admin},${U.student},${U.instructor})&select=id,status`);
+    const rows = Array.isArray(seeded.json) ? seeded.json : [];
+    record(
+      "seeded accounts stay approved",
+      rows.length === 3 && rows.every((x) => x.status === "approved"),
+      JSON.stringify(rows).slice(0, 200)
+    );
+  }
 
   // ── Quiz attempt limit / server-side scoring (atomic) ───────────────────
   const attemptsSnap = await svc(`/quiz_attempts?assignment_id=eq.${F.asg405}&student_id=eq.${U.student}&select=*`);

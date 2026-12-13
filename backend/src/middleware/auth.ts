@@ -60,16 +60,31 @@ export async function requireAuth(
     }
 
     // Role comes from app_metadata (set server-side at signup / by admin).
-    // Never trust user_metadata. Fall back to profiles.role.
+    // Never trust user_metadata. Fall back to profiles.role. The profile row
+    // is always fetched — it also carries the approval status.
     let role: Role | undefined = metaRole;
+    let status: string | undefined;
 
+    const { data: profile } = await serviceClient
+      .from("profiles")
+      .select("role, status")
+      .eq("id", userId)
+      .maybeSingle();
+    status = (profile?.status as string | undefined) ?? "approved";
     if (!role) {
-      const { data: profile } = await serviceClient
-        .from("profiles")
-        .select("role")
-        .eq("id", userId)
-        .single();
-      role = (profile?.role as Role) ?? "student";
+      role = ((profile?.role as Role | undefined) ?? "student");
+    }
+
+    // Defense in depth: pending/rejected accounts must not use the API even
+    // if they somehow hold a token (e.g. issued before the ban, or local-jwt
+    // dev mode where Supabase bans are not enforced).
+    if (status !== "approved") {
+      res.status(403).json({
+        data: null,
+        error: "Your account is pending admin approval.",
+        code: "ACCOUNT_NOT_APPROVED",
+      });
+      return;
     }
 
     (req as AuthedRequest).userId = userId;

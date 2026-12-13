@@ -122,6 +122,47 @@ export function verifyLocalSignature(
   return resolved;
 }
 
+const EXT_MIME: Record<string, string> = {
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+  ".pdf": "application/pdf",
+  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  ".zip": "application/zip",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+};
+
+// Real object metadata (size + mime) straight from Storage — used by
+// /uploads/confirm so client-supplied file_size/mime_type are never trusted.
+export async function objectInfo(
+  bucket: Bucket,
+  objectPath: string
+): Promise<{ size: number; mimetype: string } | null> {
+  const ext = path.posix.extname(objectPath).toLowerCase();
+  const fallbackMime = EXT_MIME[ext] ?? "";
+  if (config.storageMode === "local") {
+    const p = path.resolve(LOCAL_ROOT, bucket, objectPath);
+    if (!p.startsWith(LOCAL_ROOT) || !fs.existsSync(p)) return null;
+    return { size: fs.statSync(p).size, mimetype: fallbackMime };
+  }
+  const dir = path.posix.dirname(objectPath);
+  const base = path.posix.basename(objectPath);
+  const { data, error } = await serviceClient.storage.from(bucket).list(dir, {
+    limit: 100,
+    search: base,
+  });
+  if (error) return null;
+  const obj = (data ?? []).find((o) => o.name === base);
+  if (!obj) return null;
+  const meta = (obj.metadata ?? {}) as { size?: number; mimetype?: string };
+  return {
+    size: Number(meta.size ?? 0),
+    mimetype: meta.mimetype || fallbackMime,
+  };
+}
+
 // Confirm a direct-to-Storage upload actually landed before the DB write.
 export async function objectExists(
   bucket: Bucket,

@@ -27,14 +27,25 @@ export type RegisterStudentInput = z.infer<typeof registerStudentSchema>;
 // Public self-registration — STUDENTS ONLY. No role field is accepted;
 // sending one is rejected. Admin accounts are never self-registered, and
 // instructors are created by admins via /auth/register-instructor.
+// Public self-registration — student OR instructor, always created 'pending'
+// and banned until an admin approves. "admin" is never allowed. Instructors
+// must include a short note (10–500 chars); students may add one optionally.
 export const registerPublicSchema = z
   .object({
     full_name: z.string().trim().min(3, "Full name must be at least 3 characters.").max(80),
     email: emailSchema,
     phone: pakistanPhone,
     password: z.string().min(8, "Password must be at least 8 characters.").max(72),
+    role: z.enum(["student", "instructor"], {
+      message: "Choose Student or Instructor.",
+    }),
+    note: z.string().trim().max(500, "Note is too long.").optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (v) => v.role !== "instructor" || (v.note !== undefined && v.note.length >= 10),
+    { message: "Tell us briefly about your background (at least 10 characters).", path: ["note"] }
+  );
 export type RegisterPublicInput = z.infer<typeof registerPublicSchema>;
 
 // Admin-created instructor account (temporary password returned once).

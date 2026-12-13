@@ -59,6 +59,16 @@ Import the repo as a new project with these settings:
 | `STORAGE_MODE` | `supabase` |
 | `AUTH_MODE` | `supabase` |
 | `API_PUBLIC_URL` | backend's own `https://<backend>.vercel.app` (local-storage file URLs only; harmless on Vercel) |
+| `SMTP_HOST` | SMTP server (e.g. `smtp-relay.brevo.com` or `smtp.gmail.com`) — optional |
+| `SMTP_PORT` | `587` (or `465` for implicit TLS) |
+| `SMTP_USER` | SMTP login (Brevo SMTP key / Gmail address) |
+| `SMTP_PASS` | SMTP password / app password |
+| `MAIL_FROM` | sender, e.g. `Forgeline Academy <no-reply@yourdomain.com>` |
+
+SMTP is optional: without it, approval emails are skipped with a warning —
+approvals still work, the admin UI shows "Approved, but the email could not
+be sent". Sends are awaited with an 8s timeout so Vercel doesn't freeze
+them mid-flight.
 
 **Redeploy after every env change** — Vercel does not restart running
 functions when env vars change, and `NEXT_PUBLIC_*` values are inlined at

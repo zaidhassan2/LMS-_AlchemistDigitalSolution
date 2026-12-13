@@ -25,6 +25,7 @@ import {
   Search,
   Settings,
   Sparkles,
+  UserCheck,
   UserCog,
   Users,
   X,
@@ -129,6 +130,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   Dashboard: LayoutDashboard,
   Students: Users,
   Instructors: UserCog,
+  Requests: UserCheck,
   Batches: Layers,
   Fees: CreditCard,
   Courses: GraduationCap,
@@ -176,6 +178,7 @@ export function AppShell({
     payments,
     bootstrapError,
     retryBootstrap,
+    pendingRegistrationsCount,
   } = useAppStore();
 
   const [collapsed, setCollapsed] = useState(false);
@@ -205,6 +208,10 @@ export function AppShell({
           : item.href === "/admin/fees"
           ? pendingDuesTotal > 0
             ? "Dues"
+            : undefined
+          : item.href === "/admin/requests"
+          ? pendingRegistrationsCount > 0
+            ? pendingRegistrationsCount
             : undefined
           : item.href === "/student/messages" || item.href === "/instructor/messages" || item.href === "/admin/messages"
           ? unreadDirectMessagesCount +

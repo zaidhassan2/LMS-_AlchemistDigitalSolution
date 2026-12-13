@@ -6,6 +6,7 @@ import { Role } from "@/lib/types";
 export type Permission =
   | "student:register"
   | "student:view-all"
+  | "registration:review"
   | "batch:create"
   | "batch:manage"
   | "attendance:mark"
@@ -33,6 +34,7 @@ export type Permission =
 const ALL: Permission[] = [
   "student:register",
   "student:view-all",
+  "registration:review",
   "batch:create",
   "batch:manage",
   "attendance:mark",
@@ -107,6 +109,7 @@ export const NAV_BY_ROLE: Record<Role, NavSpec[]> = {
     { permission: "analytics:view", href: "/admin", label: "Dashboard" },
     { permission: "student:view-all", href: "/admin/students", label: "Students" },
     { permission: "course:assign-instructor", href: "/admin/instructors", label: "Instructors" },
+    { permission: "registration:review", href: "/admin/requests", label: "Requests" },
     { permission: "batch:manage", href: "/admin/batches", label: "Batches" },
     { permission: "fee:record", href: "/admin/fees", label: "Fees" },
     { permission: "course:create", href: "/admin/courses", label: "Courses" },

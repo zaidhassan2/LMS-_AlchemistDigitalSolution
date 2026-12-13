@@ -54,6 +54,8 @@ RLS sits in Postgres: the API forwards the **user's JWT** on every normal query,
 - **Certificates:** random `FGL-YYYY-####` IDs, issued once per student+course, public verify exposes safe fields only (SECURITY DEFINER RPC).
 - **Transport:** helmet, strict CORS (frontend origin only), `trust proxy`, 1 MB JSON limit, global + stricter auth/verify/message rate limits, central error handler (no stack/SQL leaks), request-id logs without bodies.
 - **Rate limits on serverless:** the in-memory limiter is **per instance** — on Vercel each cold start gets a fresh counter, so it is a first line of defense only. Real protection comes from Supabase RLS/storage policies, the service-role boundary, and Supabase Auth's own limits.
+- **Registration approval:** public signups (student or instructor) are created with `ban_duration` and `profiles.status='pending'` — they cannot sign in or call the API until an admin approves under **Admin → Requests** (`GET/POST /admin/registrations*`). Approve unbans + emails the user; reject keeps the ban + emails the reason; rejected requests can be deleted so the email can re-register. `requireAuth` returns `403 ACCOUNT_NOT_APPROVED` for any non-approved profile (defense in depth). Approval columns are trigger-guarded — users can never change their own status/role.
+- **Email:** `backend/src/services/mailer.ts` (nodemailer) sends the received/approved/rejected emails. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` — works with **Brevo SMTP** (SMTP key as password) or **Gmail app passwords**. Without SMTP the sends are skipped with a warning and the admin UI shows "Approved, but the email could not be sent".
 
 ## Folder structure
 
@@ -94,8 +96,9 @@ cp backend/.env.example backend/.env        # fill SUPABASE_* + CORS_ORIGINS
 #    IMPORTANT: keep public sign-up DISABLED
 #    (Authentication → Sign In / Providers → Email → "Allow new users to
 #    sign up" OFF). Accounts are created only through our backend —
-#    students self-register via POST /auth/register (role forced to
-#    "student"), instructors/admins are created by admins.
+#    anyone can REQUEST an account (student or instructor) via
+#    POST /auth/register, but it stays banned + 'pending' until an admin
+#    approves it under Admin → Requests. Admins create accounts directly.
 
 # 4. Seed — creates 7 auth users + full catalog
 cd ..
@@ -243,7 +246,7 @@ All routes under `/api/v1`, `{ data, error }` envelope, Bearer JWT required unle
 ## Known limitations
 
 - The app runs **only** in real Supabase mode — there is no mock/demo fallback. Missing `NEXT_PUBLIC_*` env vars fail the production build (dev shows a configuration-error page).
-- Public self-registration is **students only**; instructors/admins are created by admins. Keep Supabase "Allow new users to sign up" **disabled**.
+- Public self-registration is **student or instructor with admin approval** — accounts stay banned until approved under Admin → Requests. Keep Supabase "Allow new users to sign up" **disabled**.
 - `STORAGE_MODE=local` + `AUTH_MODE=local-jwt` exist **only** for local dev without Supabase; production must use real Supabase.
 - Quiz time-limit enforcement trusts client-reported `elapsed_seconds` (+60 s grace) — acceptable for MVP, tighten with server-side attempt sessions later.
 - Realtime messaging badges are poll-based; Supabase Realtime is a future upgrade.

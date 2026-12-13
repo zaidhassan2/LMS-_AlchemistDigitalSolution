@@ -165,7 +165,8 @@ async function createAuthUser(
   email: string,
   password: string,
   fullName: string,
-  role: "student" | "instructor"
+  role: "student" | "instructor" | "admin",
+  opts: { ban?: boolean } = {}
 ): Promise<string> {
   const { data: created, error: authErr } = await serviceClient.auth.admin.createUser({
     email: email.toLowerCase(),
@@ -173,6 +174,8 @@ async function createAuthUser(
     email_confirm: true,
     user_metadata: { full_name: fullName }, // display name only — NOT role
     app_metadata: { role },
+    // Pending-approval accounts are banned until an admin approves them.
+    ...(opts.ban ? { ban_duration: "876000h" } : {}),
   });
   if (authErr) {
     if (authErr.message?.toLowerCase().includes("already")) {
@@ -183,14 +186,20 @@ async function createAuthUser(
   return created.user!.id;
 }
 
-// Public self-registration: students only — the role is always "student"
-// (set in app_metadata, never from client input). No enrollment/fee.
+// Public self-registration: student OR instructor, always created 'pending'
+// and banned until an admin approves (role comes from the validated body —
+// "admin" is rejected by the schema). No enrollment/fee.
 export async function registerPublic(
   input: RegisterPublicInput
-): Promise<{ profile: ProfileDTO }> {
-  const userId = await createAuthUser(input.email, input.password, input.full_name, "student");
-  const profile = await completeProfile(serviceClient, userId, input.full_name, input.phone);
-  return { profile };
+): Promise<{ userId: string }> {
+  const userId = await createAuthUser(input.email, input.password, input.full_name, input.role, { ban: true });
+  await completeProfile(serviceClient, userId, input.full_name, input.phone);
+  const { error } = await serviceClient
+    .from("profiles")
+    .update({ status: "pending", signup_note: input.note ?? "" })
+    .eq("id", userId);
+  if (error) throw new HttpError(500, "Could not save the registration request.");
+  return { userId };
 }
 
 // Admin-only: creates an instructor account with a temporary password.

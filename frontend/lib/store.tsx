@@ -38,6 +38,7 @@ import * as messagesApi from "./api/messages";
 import * as announcementsApi from "./api/announcements";
 import * as resourcesApi from "./api/resources";
 import * as attendanceApi from "./api/attendance";
+import * as registrationsApi from "./api/registrations";
 import { NewBatchInput, RegisterStudentInput } from "./validation/schemas";
 import { LessonFormInput } from "./validation/lessons";
 import { AnnouncementFormInput } from "./api/announcements";
@@ -108,6 +109,7 @@ type AppContextValue = {
   // Derived metrics
   toGradeCount: number;
   pendingDuesTotal: number;
+  pendingRegistrationsCount: number;
   unreadAnnouncementsCount: number;
   unreadDirectMessagesCount: number;
   refresh: () => Promise<void>;
@@ -368,6 +370,7 @@ export function AppProvider({
       );
       applyBootstrap(res.data);
       setBootstrapError(null);
+      syncPendingRegistrations();
     } catch (err) {
       // Surface the failure — the shell renders an inline error + Retry.
       setBootstrapError(
@@ -385,6 +388,20 @@ export function AppProvider({
 
   const [toGradeCount, setToGradeCount] = useState(0);
   const [pendingDues, setPendingDues] = useState(0);
+  const [pendingRegistrationsCount, setPendingRegistrationsCount] = useState(0);
+
+  // Pending registration requests — admin only, one lightweight call per
+  // refresh so the sidebar badge stays accurate after approve/reject.
+  const syncPendingRegistrations = () => {
+    if (scopeRef.current.role !== "admin") {
+      setPendingRegistrationsCount(0);
+      return;
+    }
+    registrationsApi
+      .listRegistrations(scopeRef.current, "pending")
+      .then((rows) => setPendingRegistrationsCount(rows.length))
+      .catch(() => {});
+  };
 
   // Bootstrap: in real mode, /bootstrap returns session identity + all data
   // in ONE roundtrip (replaces /auth/me + 16 calls). Mock mode keeps the
@@ -419,6 +436,7 @@ export function AppProvider({
               userId: d.user.userId,
             };
             applyBootstrap(d);
+            syncPendingRegistrations();
             setSessionReady(true);
             return;
           }
@@ -785,6 +803,7 @@ export function AppProvider({
         dismissToast,
         toGradeCount,
         pendingDuesTotal: pendingDues,
+        pendingRegistrationsCount,
         unreadAnnouncementsCount,
         unreadDirectMessagesCount,
         refresh,

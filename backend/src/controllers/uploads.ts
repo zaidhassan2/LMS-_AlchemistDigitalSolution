@@ -11,7 +11,7 @@ import {
   checkFileRule,
   type UploadKind,
 } from "../middleware/upload";
-import { objectExists, sanitizeFilename, type Bucket } from "../services/storage";
+import { objectInfo, sanitizeFilename, removeObject, type Bucket } from "../services/storage";
 import { uuid } from "../validation/schemas";
 
 const ok = (res: Response, data: unknown, status = 200) =>
@@ -118,28 +118,66 @@ export async function sign(req: AuthedRequest, res: Response) {
   });
 }
 
+// Server-side path validation for /uploads/confirm — the client never gets
+// to choose where its object lives.
+function assertPathAllowed(req: AuthedRequest, input: z.infer<typeof confirmSchema>) {
+  const p = input.path;
+  if (p.includes("..") || p.includes("\\") || p.startsWith("/")) {
+    throw new HttpError(400, "Invalid object path.");
+  }
+  if (input.kind === "submission") {
+    if (!input.assignment_id) throw new HttpError(400, "assignment_id is required.");
+    if (!p.startsWith(`${req.userId}/`)) {
+      throw new HttpError(400, "Path must be inside your own upload folder.");
+    }
+    return;
+  }
+  if (!input.lesson_id) throw new HttpError(400, "lesson_id is required.");
+  if (!p.startsWith(`${input.lesson_id}/`)) {
+    throw new HttpError(400, "Path must be inside the lesson's upload folder.");
+  }
+}
+
+// A path may be confirmed exactly once — it cannot be re-pointed at another
+// lesson/resource/submission after the fact.
+async function assertPathUnclaimed(req: AuthedRequest, path: string) {
+  const [lesson, resource, submission] = await Promise.all([
+    req.db.from("lessons").select("id").eq("storage_path", path).maybeSingle(),
+    req.db.from("lesson_resources").select("id").eq("storage_path", path).maybeSingle(),
+    req.db.from("submissions").select("id").eq("file_path", path).maybeSingle(),
+  ]);
+  if (lesson.data || resource.data || submission.data) {
+    throw new HttpError(409, "This upload has already been confirmed.");
+  }
+}
+
 export async function confirm(req: AuthedRequest, res: Response) {
   const input = parseBody(confirmSchema, req.body);
-  const check = checkFileRule(input.kind as UploadKind, {
-    name: input.file_name,
-    size: input.file_size,
-    type: input.mime_type,
-  });
-  if (!check.ok) throw new HttpError(422, check.error);
   await assertUploadAllowed(req, input);
+  assertPathAllowed(req, input);
 
-  if (config.storageMode !== "supabase") {
-    throw new HttpError(400, "Direct uploads require STORAGE_MODE=supabase.");
-  }
-
-  // The client claims a bucket/path — it must match what /sign issued for
-  // this kind, and the object must actually exist in Storage.
   const expectedBucket = KIND_BUCKET[input.kind];
   if (input.bucket !== expectedBucket) {
     throw new HttpError(400, "Bucket does not match the upload kind.");
   }
-  const exists = await objectExists(expectedBucket, input.path);
-  if (!exists) throw new HttpError(400, "Uploaded file was not found in storage.");
+
+  // Real metadata from Storage — client-supplied size/mime are never trusted.
+  const info = await objectInfo(expectedBucket, input.path);
+  if (!info) {
+    throw new HttpError(400, "Uploaded file was not found in storage.");
+  }
+  const baseName = input.path.split("/").pop() ?? input.file_name;
+  const realCheck = checkFileRule(input.kind as UploadKind, {
+    name: baseName,
+    size: info.size,
+    type: info.mimetype,
+  });
+  if (!realCheck.ok) {
+    // The object violates the rules — remove it so it can't be retried.
+    await removeObject(req.db, expectedBucket, input.path).catch(() => undefined);
+    throw new HttpError(422, realCheck.error);
+  }
+  await assertPathUnclaimed(req, input.path);
 
   if (input.kind === "video" && input.lesson_id) {
     await req.db
@@ -154,12 +192,12 @@ export async function confirm(req: AuthedRequest, res: Response) {
   }
 
   if (input.kind === "resource" && input.lesson_id) {
-    const { ext } = sanitizeFilename(input.file_name);
+    const { ext } = sanitizeFilename(baseName);
     const fileType = ext.replace(".", "").toUpperCase();
     const label = (input.label || input.file_name).slice(0, 120);
     const dto = await contentSvc.attachResource(
       req.db, req.role, req.userId, input.lesson_id,
-      label, fileType, input.file_size, input.path
+      label, fileType, info.size, input.path
     );
     ok(res, dto, 201);
     return;

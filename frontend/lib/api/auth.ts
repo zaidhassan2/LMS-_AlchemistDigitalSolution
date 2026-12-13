@@ -42,7 +42,19 @@ export async function login(payload: {
     password: payload.password,
   });
   if (error) {
-    // Generic message — never reveal which field failed.
+    // Banned = pending/rejected approval — give a specific, honest message.
+    // Every other failure stays generic so the endpoint can't be used to
+    // enumerate accounts.
+    const banned =
+      (error as { code?: string }).code === "user_banned" ||
+      /banned/i.test(error.message ?? "");
+    if (banned) {
+      return {
+        ok: false,
+        error:
+          "Your account is not active yet. If you registered recently, it is waiting for admin approval — you'll get an email.",
+      };
+    }
     return { ok: false, error: "Email or password is incorrect." };
   }
   // Role comes from the profile, not the form selection.
@@ -55,6 +67,8 @@ export async function register(payload: {
   email: string;
   phone: string;
   password: string;
+  role: "student" | "instructor";
+  note?: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
     await apiFetch("/auth/register", {

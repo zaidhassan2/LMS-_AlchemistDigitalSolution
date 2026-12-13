@@ -7,8 +7,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { registerAccountSchema } from "@/lib/validation/schemas";
 import * as authApi from "@/lib/api/auth";
-import { Input } from "@/components/ui/FormControls";
+import { Input, Textarea } from "@/components/ui/FormControls";
 import { Button } from "@/components/ui/Button";
+import { SegmentedControl } from "@/components/ui/Tabs";
 
 function RegisterForm() {
   const router = useRouter();
@@ -20,6 +21,8 @@ function RegisterForm() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [role, setRole] = useState<"student" | "instructor">("student");
+  const [note, setNote] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
@@ -40,6 +43,8 @@ function RegisterForm() {
       phone,
       password,
       confirm_password: confirmPassword,
+      role,
+      note: note || undefined,
     });
     if (!parsed.success) {
       const next: Record<string, string> = {};
@@ -58,6 +63,8 @@ function RegisterForm() {
       email: parsed.data.email,
       phone: parsed.data.phone,
       password: parsed.data.password,
+      role: parsed.data.role,
+      note: parsed.data.note,
     });
     setSubmitting(false);
 
@@ -127,17 +134,17 @@ function RegisterForm() {
             <div className="space-y-6">
               <div>
                 <h2 className="font-heading text-[26px] font-semibold text-ink">
-                  Account created
+                  Request received
                 </h2>
                 <p className="text-[15px] text-muted mt-2">
-                  Your student account is ready. The academy admin will enrol
-                  you in a batch. Sign in with your email and password to
-                  continue.
+                  Your {role} account request is waiting for admin approval.
+                  You&apos;ll get an email once it&apos;s reviewed — you can
+                  sign in after approval.
                 </p>
               </div>
-              <Link href={loginHref} className="block">
+              <Link href="/login" className="block">
                 <Button variant="volt" fullWidth size="lg">
-                  Go to sign in
+                  Back to sign in
                 </Button>
               </Link>
             </div>
@@ -145,15 +152,28 @@ function RegisterForm() {
             <div className="space-y-6">
               <div>
                 <h2 className="font-heading text-[26px] font-semibold text-ink">
-                  Create your student account
+                  Create your account
                 </h2>
                 <p className="text-[15px] text-muted mt-1">
-                  Self-registration is for students. Instructor and admin
-                  accounts are created by the academy.
+                  Request a student or instructor account — an admin reviews
+                  every request before sign-in is enabled.
                 </p>
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="space-y-1.5">
+                  <p className="text-[14px] font-semibold text-ink">
+                    I want to join as
+                  </p>
+                  <SegmentedControl
+                    value={role}
+                    onChange={setRole}
+                    options={[
+                      { value: "student", label: "Student" },
+                      { value: "instructor", label: "Instructor" },
+                    ]}
+                  />
+                </div>
                 <Input
                   label="Full name"
                   autoComplete="name"
@@ -210,6 +230,27 @@ function RegisterForm() {
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   error={errors.confirm_password}
                 />
+                <Textarea
+                  label={
+                    role === "instructor"
+                      ? "Teaching note (required)"
+                      : "Note for the admin (optional)"
+                  }
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder={
+                    role === "instructor"
+                      ? "e.g. 5 years of industry React/Node experience, taught bootcamps before…"
+                      : "Anything the admin should know…"
+                  }
+                  error={errors.note}
+                />
+                {role === "instructor" && (
+                  <p className="text-[13px] text-muted -mt-2">
+                    Instructors must include at least 10 characters about
+                    their background.
+                  </p>
+                )}
 
                 {formError && (
                   <p role="alert" className="text-[14px] font-medium text-rose">
@@ -224,7 +265,11 @@ function RegisterForm() {
                   size="lg"
                   disabled={submitting}
                 >
-                  {submitting ? "Creating account…" : "Create student account"}
+                  {submitting
+                    ? "Sending request…"
+                    : role === "instructor"
+                    ? "Request instructor account"
+                    : "Request student account"}
                 </Button>
               </form>
             </div>

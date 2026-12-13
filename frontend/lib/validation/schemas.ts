@@ -124,11 +124,22 @@ export const registerAccountSchema = z
       .min(8, "Password must be at least 8 characters.")
       .max(72, "Password is too long."),
     confirm_password: z.string().min(1, "Confirm your password."),
+    role: z.enum(["student", "instructor"]),
+    note: z.string().trim().max(500, "Note is too long.").optional(),
   })
   .refine((v) => v.password === v.confirm_password, {
     message: "Passwords do not match.",
     path: ["confirm_password"],
-  });
+  })
+  .refine(
+    (v) =>
+      v.role !== "instructor" ||
+      (v.note !== undefined && v.note.length >= 10),
+    {
+      message: "Tell us briefly about your background (at least 10 characters).",
+      path: ["note"],
+    }
+  );
 
 export const registerInstructorSchema = z.object({
   full_name: z
