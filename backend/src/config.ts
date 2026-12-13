@@ -34,3 +34,21 @@ export const config = {
   // HMAC-signed URLs, for dev stacks without Supabase Storage.
   storageMode: (process.env.STORAGE_MODE ?? "supabase") as "supabase" | "local",
 } as const;
+
+// Production guard: real Supabase Auth + Storage are mandatory. The mock/
+// local modes exist for development only and must never reach production.
+if (process.env.NODE_ENV === "production") {
+  if (config.authMode !== "supabase" || config.storageMode !== "supabase") {
+    throw new Error(
+      `Production requires AUTH_MODE=supabase and STORAGE_MODE=supabase ` +
+        `(got AUTH_MODE=${config.authMode}, STORAGE_MODE=${config.storageMode}).`
+    );
+  }
+  console.log(
+    `[config] modes active — auth=${config.authMode} storage=${config.storageMode}`
+  );
+} else {
+  console.log(
+    `[config] modes active — auth=${config.authMode} storage=${config.storageMode} (dev)`
+  );
+}

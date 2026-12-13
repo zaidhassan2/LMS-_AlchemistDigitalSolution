@@ -12,7 +12,7 @@ import {
   MiniCourseBanner,
 } from "@/components/domain/CourseBanners";
 import { LessonRow } from "@/components/domain/DashboardItems";
-import { ChatThread } from "@/components/domain/MessagingWidgets";
+import { StatusPill } from "@/components/ui/Badges";
 import { Lesson } from "@/lib/types";
 
 export default function StudentClassesPage() {
@@ -20,11 +20,11 @@ export default function StudentClassesPage() {
     enrollments,
     courses,
     lessonProgress,
-    messages,
+    announcements,
+    markAnnouncementRead,
     profiles,
     batches,
     currentProfile,
-    sendMessage,
     searchQuery,
     scope,
   } = useAppStore();
@@ -97,7 +97,15 @@ export default function StudentClassesPage() {
         )
     ) ?? publishedLessons[0];
 
-  const batchMessages = messages.filter((m) => m.batch_id === primaryBatchId);
+  // Real batch announcements feed (replaces the old fake group chat).
+  const batchAnnouncements = announcements
+    .filter(
+      (a) =>
+        !primaryBatchId ||
+        a.batch_id === primaryBatchId ||
+        a.batch_id === ""
+    )
+    .slice(0, 6);
 
   const otherCourses = enrollments
     .map((e) => courses.find((c) => c.id === e.course_id))
@@ -114,18 +122,36 @@ export default function StudentClassesPage() {
       title="My Classes"
       rightWidget={
         primaryBatchId ? (
-          <ChatThread
-            title="Batch group chat"
-            subtitle="Live channel"
-            messages={batchMessages}
-            profiles={profiles}
-            currentProfileId={currentProfile.id}
-            compact
-            unreadDividerCount={2}
-            onSend={(body) =>
-              sendMessage(primaryBatchId, body, { batch_id: primaryBatchId })
-            }
-          />
+          <Widget title="Batch announcements">
+            {batchAnnouncements.length === 0 ? (
+              <p className="text-[14px] text-muted py-4 text-center">
+                No announcements for this batch yet.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {batchAnnouncements.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => {
+                      if (!a.is_read) markAnnouncementRead(a.id);
+                    }}
+                    className="w-full text-left rounded-row bg-canvas px-3.5 py-2.5 hover:bg-electric-50/60 transition-colors"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-semibold text-[14px] text-ink leading-snug min-w-0">
+                        {a.title}
+                      </p>
+                      {!a.is_read && <StatusPill tone="rose">New</StatusPill>}
+                    </div>
+                    <p className="text-[12px] text-muted mt-0.5">
+                      {a.created_at}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            )}
+          </Widget>
         ) : undefined
       }
     >
@@ -273,8 +299,7 @@ export default function StudentClassesPage() {
       ) : (
         <Widget title="My Classes">
           <p className="text-[15px] text-muted py-8 text-center">
-            You are not enrolled in any course yet. Contact the academy office
-            to join a batch.
+            Your account is ready. The academy admin will enrol you in a batch.
           </p>
         </Widget>
       )}

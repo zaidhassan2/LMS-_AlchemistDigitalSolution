@@ -256,7 +256,7 @@ export function Donut({
 }) {
   return (
     <Widget title={title}>
-      <div className="flex flex-col sm:flex-row items-center gap-6">
+      <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-5">
         <div className="relative w-40 h-40 shrink-0">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
@@ -266,7 +266,7 @@ export function Donut({
                 nameKey="name"
                 innerRadius={50}
                 outerRadius={70}
-                paddingAngle={4}
+                paddingAngle={slices.filter((s) => s.value > 0).length > 1 ? 4 : 0}
                 cornerRadius={8}
                 stroke="none"
               >
@@ -294,7 +294,7 @@ export function Donut({
             )}
           </div>
         </div>
-        <div className="flex flex-col gap-2.5 w-full">
+        <div className="flex flex-col gap-2.5 flex-1 min-w-[160px]">
           {slices.map((s) => (
             <div
               key={s.name}

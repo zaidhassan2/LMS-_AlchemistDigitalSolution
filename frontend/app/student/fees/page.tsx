@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { Input, Select, Textarea } from "@/components/ui/FormControls";
 import { Modal } from "@/components/ui/Overlays";
 import { ReceiptView } from "@/components/domain/CertificateAndReceipt";
+import { NotEnrolledNotice } from "@/components/domain/NotEnrolledNotice";
 import * as feesApi from "@/lib/api/fees";
 import { formatPKR } from "@/lib/utils";
 
@@ -18,6 +19,7 @@ export default function StudentFeesPage() {
   const {
     payments,
     batches,
+    enrollments,
     currentProfile,
     scope,
     searchQuery,
@@ -133,14 +135,16 @@ export default function StudentFeesPage() {
     {
       key: "due_date",
       header: "Next due",
-      render: (p) => <span className="text-muted">{p.due_date || "—"}</span>,
+      render: (p) => (
+        <span className="text-muted whitespace-nowrap">{p.due_date || "—"}</span>
+      ),
     },
     {
       key: "status",
       header: "Status",
       align: "right",
       render: (p) => (
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <StatusPill
             tone={
               p.status === "Paid"
@@ -155,12 +159,18 @@ export default function StudentFeesPage() {
           <Button
             variant="outline"
             size="sm"
+            className="whitespace-nowrap"
             onClick={() => setReceiptPayment(p)}
           >
             Receipt
           </Button>
           {p.due_pkr > 0 && (
-            <Button variant="electric" size="sm" onClick={() => openRequestModal(p.id)}>
+            <Button
+              variant="electric"
+              size="sm"
+              className="whitespace-nowrap"
+              onClick={() => openRequestModal(p.id)}
+            >
               Request payment
             </Button>
           )}
@@ -171,6 +181,7 @@ export default function StudentFeesPage() {
 
   return (
     <AppShell role="student" title="Fees & Payments">
+      {enrollments.length === 0 && <NotEnrolledNotice />}
       <StatRow>
         <StatWidget label="Total due" value={formatPKR(totalDue)} />
         <StatWidget label="Total paid" value={formatPKR(totalPaid)} />

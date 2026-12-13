@@ -9,6 +9,7 @@ import { Widget } from "@/components/data/Widget";
 import { ProgressRing } from "@/components/data/Progress";
 import { SegmentedControl } from "@/components/ui/Tabs";
 import { CertificatePreview } from "@/components/domain/CertificateAndReceipt";
+import { NotEnrolledNotice } from "@/components/domain/NotEnrolledNotice";
 
 export default function StudentCertificatePage() {
   const {
@@ -83,6 +84,7 @@ export default function StudentCertificatePage() {
 
   return (
     <AppShell role="student" title="Certificate">
+      {enrollments.length === 0 && <NotEnrolledNotice />}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <SegmentedControl
           value={viewMode}

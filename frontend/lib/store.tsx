@@ -34,14 +34,10 @@ import * as lessonsApi from "./api/lessons";
 import * as progressApi from "./api/progress";
 import * as assignmentsApi from "./api/assignments";
 import * as submissionsApi from "./api/submissions";
-import * as certificatesApi from "./api/certificates";
 import * as messagesApi from "./api/messages";
 import * as announcementsApi from "./api/announcements";
-import * as analyticsApi from "./api/analytics";
 import * as resourcesApi from "./api/resources";
 import * as attendanceApi from "./api/attendance";
-import { db } from "./api/mock-db";
-import { isSupabaseConfigured } from "./supabase/client";
 import { NewBatchInput, RegisterStudentInput } from "./validation/schemas";
 import { LessonFormInput } from "./validation/lessons";
 import { AnnouncementFormInput } from "./api/announcements";
@@ -99,6 +95,8 @@ type AppContextValue = {
   certificates: Certificate[];
   scheduleEvents: ScheduleEvent[];
   notifications: NotificationItem[];
+  bootstrapError: string | null;
+  retryBootstrap: () => void;
   announcementCardDismissed: boolean;
   dismissAnnouncementCard: () => void;
   searchQuery: string;
@@ -123,7 +121,8 @@ type AppContextValue = {
       file_name?: string;
       answers?: Record<string, number>;
       file?: File;
-    }
+    },
+    onProgress?: (pct: number) => void
   ) => void;
   gradeSubmission: (submissionId: string, score: number, feedback: string) => void;
   sendMessage: (
@@ -150,7 +149,7 @@ type AppContextValue = {
   deleteLesson: (lessonId: string) => void;
   reorderLesson: (lessonId: string, direction: "up" | "down") => void;
   moveLesson: (lessonId: string, targetIndex: number) => void;
-  uploadLessonVideo: (lessonId: string, file: File) => void;
+  uploadLessonVideo: (lessonId: string, file: File, onProgress?: (pct: number) => void) => void;
   updateCourse: (
     courseId: string,
     patch: {
@@ -174,7 +173,8 @@ type AppContextValue = {
       file_type: "PDF" | "DOCX" | "ZIP" | "PPTX";
       size: string;
       file?: File;
-    }
+    },
+    onProgress?: (pct: number) => void
   ) => void;
   removeResource: (lessonId: string, resourceId: string) => void;
   createBatch: (payload: NewBatchInput) => void;
@@ -223,9 +223,8 @@ export function AppProvider({
   const [messages, setMessages] = useState<Message[]>([]);
   const [certificates, setCertificates] = useState<Certificate[]>([]);
   const [scheduleEvents, setScheduleEvents] = useState<ScheduleEvent[]>([]);
-  const [notifications, setNotifications] = useState<NotificationItem[]>(
-    () => db.notifications.map((n) => ({ ...n }))
-  );
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const [announcementCardDismissed, setAnnouncementCardDismissed] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -362,116 +361,26 @@ export function AppProvider({
   };
 
   const refresh = async () => {
-    const s = scopeRef.current;
-    // Fast path: single /bootstrap roundtrip when the API supports it.
-    if (isSupabaseConfigured()) {
-      try {
-        const res = await apiFetchClient<{ data: BootstrapPayload }>(
-          "/bootstrap"
-        );
-        applyBootstrap(res.data);
-        return;
-      } catch {
-        // Fall through to the per-endpoint path (older backend deploy).
-      }
+    try {
+      const res = await apiFetchClient<{ data: BootstrapPayload }>(
+        "/bootstrap",
+        { toastOnError: false }
+      );
+      applyBootstrap(res.data);
+      setBootstrapError(null);
+    } catch (err) {
+      // Surface the failure — the shell renders an inline error + Retry.
+      setBootstrapError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Could not load your dashboard data."
+      );
     }
-    // allSettled: one failing endpoint must not blank the whole dashboard.
-    const results = await Promise.allSettled([
-      studentsApi.listAllProfiles(s),
-      messagesApi.listMessagePeers(s),
-      coursesApi.listCourses(s),
-      batchesApi.listBatches(s),
-      analyticsApi.listEnrollments(s),
-      modulesApi.listModules(s),
-      lessonsApi.listLessons(s),
-      progressApi.listLessonProgress(s),
-      assignmentsApi.listAssignments(s),
-      submissionsApi.listSubmissions(s),
-      feesApi.listPayments(s),
-      announcementsApi.listAnnouncements(s),
-      messagesApi.listMessages(s),
-      certificatesApi.listCertificates(s),
-      analyticsApi.listScheduleEvents(s),
-      analyticsApi.getDashboardStats(s),
-    ]);
-    const pick = <T,>(i: number, fallback: T): T =>
-      results[i].status === "fulfilled"
-        ? (results[i] as PromiseFulfilledResult<T>).value
-        : fallback;
-    const emptyStats = {
-      toGradeCount: 0,
-      pendingDuesPkr: 0,
-    };
-    const [
-      p,
-      peers,
-      c,
-      b,
-      enr,
-      mods,
-      les,
-      prog,
-      asg,
-      subs,
-      pays,
-      anns,
-      msgs,
-      certs,
-      sched,
-      stats,
-    ] = [
-      pick(0, [] as Profile[]),
-      pick(1, [] as Profile[]),
-      pick(2, [] as Course[]),
-      pick(3, [] as Batch[]),
-      pick(4, [] as Enrollment[]),
-      pick(5, [] as Module[]),
-      pick(6, [] as Lesson[]),
-      pick(7, [] as LessonProgress[]),
-      pick(8, [] as Assignment[]),
-      pick(9, [] as Submission[]),
-      pick(10, [] as Payment[]),
-      pick(11, [] as (Announcement & { is_read: boolean })[]),
-      pick(12, [] as Message[]),
-      pick(13, [] as Certificate[]),
-      pick(14, [] as ScheduleEvent[]),
-      pick(15, emptyStats as Awaited<ReturnType<typeof analyticsApi.getDashboardStats>>),
-    ];
+  };
 
-    setProfiles(p);
-    setMessagePeers(peers);
-    setCourses(c);
-    setBatches(b);
-    setEnrollments(enr);
-    setModules(mods);
-    setLessons(les);
-    setLessonProgress(prog);
-    setAssignments(asg);
-    setSubmissions(subs);
-    setPayments(pays);
-    setAnnouncements(anns);
-    setMessages(msgs);
-    setCertificates(certs);
-    setScheduleEvents(sched);
-    setToGradeCount(stats.toGradeCount);
-    setPendingDues(stats.pendingDuesPkr);
-
-    // Quiz questions for quiz-type assignments visible to this scope
-    const quizIds = asg.filter((a) => a.kind === "quiz").map((a) => a.id);
-    const quizEntries = await Promise.all(
-      quizIds.map(async (id) => {
-        try {
-          return [id, await assignmentsApi.listQuizQuestions(id)] as const;
-        } catch {
-          return [id, [] as QuizQuestion[]] as const;
-        }
-      })
-    );
-    setQuizQuestions(Object.fromEntries(quizEntries));
-
-    if (isSupabaseConfigured()) {
-      setNotifications(deriveNotifications(p, anns, msgs, subs, pays));
-    }
+  const retryBootstrap = () => {
+    setBootstrapError(null);
+    void refresh();
   };
 
   const [toGradeCount, setToGradeCount] = useState(0);
@@ -489,7 +398,7 @@ export function AppProvider({
       const onProtectedRoute =
         typeof window !== "undefined" &&
         /^\/(student|instructor|admin)(\/|$)/.test(window.location.pathname);
-      if (isSupabaseConfigured() && onProtectedRoute) {
+      if (onProtectedRoute) {
         try {
           const res = await apiFetchClient<{ data: BootstrapPayload }>(
             "/bootstrap",
@@ -610,10 +519,11 @@ export function AppProvider({
       file_name?: string;
       answers?: Record<string, number>;
       file?: File;
-    }
+    },
+    onProgress?: (pct: number) => void
   ) => {
     run(
-      () => submissionsApi.submitAssignment(scopeRef.current, assignmentId, payload),
+      () => submissionsApi.submitAssignment(scopeRef.current, assignmentId, payload, onProgress),
       { title: "Assignment submitted for instructor review.", tone: "mint" }
     );
   };
@@ -646,10 +556,10 @@ export function AppProvider({
 
   const markAllNotificationsRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
-    if (isSupabaseConfigured()) {
-      const s = scopeRef.current;
-      void (async () => {
-        await Promise.allSettled([
+    const s = scopeRef.current;
+    void (async () => {
+      try {
+        await Promise.all([
           ...announcements
             .filter((a) => !a.is_read)
             .map((a) => announcementsApi.markAnnouncementRead(s, a.id)),
@@ -664,9 +574,11 @@ export function AppProvider({
             apiFetchClient(`/conversations/${cid}/read`, { method: "POST" })
           ),
         ]);
-        await refresh();
-      })();
-    }
+      } catch {
+        pushToast("Could not mark everything as read. Try again.", "rose");
+      }
+      await refresh();
+    })();
     pushToast("All notifications marked as read.", "electric");
   };
 
@@ -720,9 +632,9 @@ export function AppProvider({
     run(() => lessonsApi.moveLesson(scopeRef.current, lessonId, targetIndex));
   };
 
-  const uploadLessonVideo = (lessonId: string, file: File) => {
+  const uploadLessonVideo = (lessonId: string, file: File, onProgress?: (pct: number) => void) => {
     run(
-      () => lessonsApi.uploadLessonVideo(scopeRef.current, lessonId, file),
+      () => lessonsApi.uploadLessonVideo(scopeRef.current, lessonId, file, onProgress),
       { title: "Video uploaded to lesson.", tone: "mint" }
     );
   };
@@ -769,10 +681,11 @@ export function AppProvider({
       file_type: "PDF" | "DOCX" | "ZIP" | "PPTX";
       size: string;
       file?: File;
-    }
+    },
+    onProgress?: (pct: number) => void
   ) => {
     run(
-      () => resourcesApi.attachResource(scopeRef.current, lessonId, input),
+      () => resourcesApi.attachResource(scopeRef.current, lessonId, input, onProgress),
       { title: "Resource attached to lesson.", tone: "mint" }
     );
   };
@@ -861,6 +774,8 @@ export function AppProvider({
         certificates,
         scheduleEvents,
         notifications,
+        bootstrapError,
+        retryBootstrap,
         announcementCardDismissed,
         dismissAnnouncementCard: () => setAnnouncementCardDismissed(true),
         searchQuery,

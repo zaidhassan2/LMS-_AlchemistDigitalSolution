@@ -1,12 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
 import { User } from "lucide-react";
 import { useAppStore } from "@/lib/store";
-import { DEMO_CREDENTIALS } from "@/lib/auth/demo";
-import { ROLE_HOME } from "@/lib/auth/permissions";
-import { login as apiLogin } from "@/lib/api/auth";
+import { getSupabase } from "@/lib/supabase/client";
 import {
   changePasswordSchema,
   profileUpdateSchema,
@@ -14,12 +11,11 @@ import {
 import { Role } from "@/lib/types";
 import { Widget } from "@/components/data/Widget";
 import { Button } from "@/components/ui/Button";
-import { Input, Select } from "@/components/ui/FormControls";
+import { Input } from "@/components/ui/FormControls";
 import { StatusPill } from "@/components/ui/Badges";
 
 export function SettingsView({ role }: { role: Role }) {
-  const router = useRouter();
-  const { currentProfile, updateProfile, scope, pushToast } = useAppStore();
+  const { currentProfile, updateProfile, pushToast } = useAppStore();
 
   const [profile, setProfile] = useState({
     full_name: currentProfile.full_name,
@@ -31,16 +27,13 @@ export function SettingsView({ role }: { role: Role }) {
   );
   const [profileSaving, setProfileSaving] = useState(false);
 
-  const [campusPref, setCampusPref] = useState("Johar Town, Lahore");
-  const [emailAlerts, setEmailAlerts] = useState(true);
-  const [liveClassAlerts, setLiveClassAlerts] = useState(true);
-
   const [pw, setPw] = useState({
     current_password: "",
     new_password: "",
     confirm_password: "",
   });
   const [pwErrors, setPwErrors] = useState<Record<string, string>>({});
+  const [pwError, setPwError] = useState("");
   const [pwSaving, setPwSaving] = useState(false);
 
   const handleProfileSubmit = (e: React.FormEvent) => {
@@ -62,28 +55,10 @@ export function SettingsView({ role }: { role: Role }) {
     setTimeout(() => setProfileSaving(false), 500);
   };
 
-  const handlePreferencesSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    pushToast("Workspace and campus preferences saved.", "mint");
-  };
-
-  const handleSwitchWorkspace = async (targetRole: Role) => {
-    const creds = DEMO_CREDENTIALS[targetRole];
-    const result = await apiLogin({
-      role: targetRole,
-      email: creds.email,
-      password: creds.password,
-    });
-    if (result.ok) {
-      router.push(ROLE_HOME[targetRole]);
-    } else {
-      pushToast("Could not switch workspace. Try again.", "rose");
-    }
-  };
-
-  const handlePasswordSubmit = (e: React.FormEvent) => {
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (pwSaving) return;
+    setPwError("");
     const parsed = changePasswordSchema.safeParse(pw);
     if (!parsed.success) {
       const errs: Record<string, string> = {};
@@ -95,12 +70,38 @@ export function SettingsView({ role }: { role: Role }) {
       return;
     }
     setPwErrors({});
+
+    const sb = getSupabase();
+    if (!sb) {
+      setPwError("Authentication is not configured.");
+      return;
+    }
+
     setPwSaving(true);
-    setTimeout(() => {
-      setPwSaving(false);
+    try {
+      // Verify the current password before allowing the change.
+      const { error: signInError } = await sb.auth.signInWithPassword({
+        email: currentProfile.email,
+        password: parsed.data.current_password,
+      });
+      if (signInError) {
+        setPwError("Current password is incorrect.");
+        return;
+      }
+      const { error: updateError } = await sb.auth.updateUser({
+        password: parsed.data.new_password,
+      });
+      if (updateError) {
+        setPwError(updateError.message || "Could not update the password.");
+        return;
+      }
       setPw({ current_password: "", new_password: "", confirm_password: "" });
-      pushToast("Password updated (demo — not stored).", "mint");
-    }, 600);
+      pushToast("Password updated.", "mint");
+    } catch {
+      setPwError("Could not update the password. Try again.");
+    } finally {
+      setPwSaving(false);
+    }
   };
 
   return (
@@ -167,65 +168,8 @@ export function SettingsView({ role }: { role: Role }) {
         </form>
       </Widget>
 
-      {/* Right column: Campus & Workspace + Security */}
+      {/* Right column: Security */}
       <div className="lg:col-span-6 space-y-5">
-        <Widget title="Workspace & Campus Preferences">
-          <form onSubmit={handlePreferencesSave} className="space-y-4">
-            <Select
-              label="Primary campus"
-              value={campusPref}
-              onChange={(e) => setCampusPref(e.target.value)}
-              options={[
-                { value: "Johar Town, Lahore", label: "Johar Town, Lahore" },
-                { value: "Online Live Stream", label: "Online Live Stream" },
-              ]}
-            />
-
-            <div className="space-y-2.5 pt-1">
-              <label className="flex items-center gap-3 text-[15px] text-ink cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={liveClassAlerts}
-                  onChange={(e) => setLiveClassAlerts(e.target.checked)}
-                  className="w-4 h-4 accent-[#2F5BFF]"
-                />
-                <span>Notify 30 minutes before live batch classes</span>
-              </label>
-              <label className="flex items-center gap-3 text-[15px] text-ink cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={emailAlerts}
-                  onChange={(e) => setEmailAlerts(e.target.checked)}
-                  className="w-4 h-4 accent-[#2F5BFF]"
-                />
-                <span>Email fee receipts &amp; assignment grade summaries</span>
-              </label>
-            </div>
-
-            <Button type="submit" variant="electric">
-              Save preferences
-            </Button>
-          </form>
-
-          <div className="mt-6 pt-5 border-t border-line">
-            <p className="text-[14px] font-semibold text-muted mb-2.5">
-              Switch demo workspace
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {(["student", "instructor", "admin"] as Role[]).map((r) => (
-                <Button
-                  key={r}
-                  variant={r === scope.role ? "electric" : "outline"}
-                  size="sm"
-                  onClick={() => void handleSwitchWorkspace(r)}
-                >
-                  <span className="capitalize">{r}</span>
-                </Button>
-              ))}
-            </div>
-          </div>
-        </Widget>
-
         <Widget title="Change password">
           <form onSubmit={handlePasswordSubmit} className="space-y-4">
             <Input
@@ -238,7 +182,7 @@ export function SettingsView({ role }: { role: Role }) {
               }
               error={pwErrors.current_password}
             />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-4">
               <Input
                 label="New password"
                 type="password"
@@ -260,9 +204,14 @@ export function SettingsView({ role }: { role: Role }) {
                 error={pwErrors.confirm_password}
               />
             </div>
+            {pwError && (
+              <p role="alert" className="text-[14px] font-medium text-rose">
+                {pwError}
+              </p>
+            )}
             <p className="text-[14px] text-muted">
-              Demo mode: validates password rules locally without storing
-              credentials.
+              Minimum 8 characters. Your current password is verified before
+              the change.
             </p>
             <Button type="submit" variant="volt" disabled={pwSaving}>
               {pwSaving ? "Updating…" : "Update password"}

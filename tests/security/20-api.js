@@ -139,6 +139,43 @@ async function main() {
   record("session response never includes password/hash", !/password|hash|service_role/i.test(r.text), r.text.slice(0, 100));
   expect("valid token for nonexistent profile is 404, not auto-created", await call("GET", "/auth/me", { token: T.unknown }), 404);
 
+  // ── Public registration is student-only ────────────────────────────────
+  // registerPublicSchema accepts only role "student" (or no role); any other
+  // role — including "instructor"/"admin" — must be rejected before an auth
+  // user is created.
+  for (const badRole of ["instructor", "admin", "teacher"]) {
+    r = await call("POST", "/auth/register", {
+      body: {
+        full_name: "QA Probe",
+        email: `qa-probe-${badRole}@example.test`,
+        phone: "03001234567",
+        password: "QaProbe!2026",
+        role: badRole,
+      },
+    });
+    record(
+      `public register rejects role "${badRole}"`,
+      r.status === 400 || r.status === 422,
+      `status=${r.status}`
+    );
+  }
+  // The schema is strict: ANY "role" field — even "student" — is rejected;
+  // public signups are always students server-side.
+  r = await call("POST", "/auth/register", {
+    body: {
+      full_name: "QA Student Probe",
+      email: "qa-student-probe@example.test",
+      phone: "03001234567",
+      password: "QaProbe!2026",
+      role: "student",
+    },
+  });
+  record(
+    "public register rejects any role field (student-only)",
+    r.status === 400 || r.status === 422,
+    `status=${r.status}`
+  );
+
   // ── Profile mass assignment ─────────────────────────────────────────────
   r = await call("GET", "/auth/me", { token: T.student });
   profileBefore = r.json?.data?.profile;

@@ -20,7 +20,6 @@ import {
   listCourseLessonsForViewer,
 } from "@/lib/api/lessons";
 import { resourceFileUrl } from "@/lib/api/resources";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { parseVideoUrl } from "@/lib/validation/common";
 import { Widget } from "@/components/data/Widget";
 import { Button } from "@/components/ui/Button";
@@ -360,18 +359,11 @@ export default function StudentPlayerPage() {
                           key={res.id}
                           type="button"
                           onClick={async () => {
-                            if (isSupabaseConfigured()) {
-                              try {
-                                const url = await resourceFileUrl(scope, lesson.id, res.id);
-                                window.open(url, "_blank", "noopener");
-                              } catch {
-                                pushToast("Could not load this resource.", "rose");
-                              }
-                            } else {
-                              pushToast(
-                                `Downloading ${res.label} (${res.file_type})`,
-                                "electric"
-                              );
+                            try {
+                              const url = await resourceFileUrl(scope, lesson.id, res.id);
+                              window.open(url, "_blank", "noopener");
+                            } catch {
+                              pushToast("Could not load this resource.", "rose");
                             }
                           }}
                           className="inline-flex items-center gap-2.5 rounded-pill bg-canvas border border-line px-4 py-2 text-[14px] font-semibold text-ink hover:border-electric hover:text-electric transition-colors"

@@ -7,8 +7,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { registerAccountSchema } from "@/lib/validation/schemas";
 import * as authApi from "@/lib/api/auth";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
-import { SegmentedControl } from "@/components/ui/Tabs";
 import { Input } from "@/components/ui/FormControls";
 import { Button } from "@/components/ui/Button";
 
@@ -17,7 +15,6 @@ function RegisterForm() {
   const searchParams = useSearchParams();
   void router;
 
-  const [role, setRole] = useState<"student" | "instructor">("student");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -43,7 +40,6 @@ function RegisterForm() {
       phone,
       password,
       confirm_password: confirmPassword,
-      role,
     });
     if (!parsed.success) {
       const next: Record<string, string> = {};
@@ -62,7 +58,6 @@ function RegisterForm() {
       email: parsed.data.email,
       phone: parsed.data.phone,
       password: parsed.data.password,
-      role: parsed.data.role,
     });
     setSubmitting(false);
 
@@ -135,8 +130,9 @@ function RegisterForm() {
                   Account created
                 </h2>
                 <p className="text-[15px] text-muted mt-2">
-                  Your {role === "instructor" ? "instructor" : "student"} account
-                  is ready. Sign in with your email and password to continue.
+                  Your student account is ready. The academy admin will enrol
+                  you in a batch. Sign in with your email and password to
+                  continue.
                 </p>
               </div>
               <Link href={loginHref} className="block">
@@ -145,42 +141,17 @@ function RegisterForm() {
                 </Button>
               </Link>
             </div>
-          ) : !isSupabaseConfigured() ? (
-            <div className="space-y-6">
-              <div>
-                <h2 className="font-heading text-[26px] font-semibold text-ink">
-                  Create account
-                </h2>
-                <p className="text-[15px] text-muted mt-1">
-                  Registration is available on the live site.
-                </p>
-              </div>
-              <Link href={loginHref} className="block">
-                <Button variant="volt" fullWidth size="lg">
-                  Back to sign in
-                </Button>
-              </Link>
-            </div>
           ) : (
             <div className="space-y-6">
               <div>
                 <h2 className="font-heading text-[26px] font-semibold text-ink">
-                  Create account
+                  Create your student account
                 </h2>
                 <p className="text-[15px] text-muted mt-1">
-                  Students and instructors can self-register. Admin accounts are
-                  created by the academy only.
+                  Self-registration is for students. Instructor and admin
+                  accounts are created by the academy.
                 </p>
               </div>
-
-              <SegmentedControl
-                value={role}
-                onChange={(v) => setRole(v as "student" | "instructor")}
-                options={[
-                  { value: "student", label: "Student" },
-                  { value: "instructor", label: "Instructor" },
-                ]}
-              />
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <Input
@@ -253,9 +224,7 @@ function RegisterForm() {
                   size="lg"
                   disabled={submitting}
                 >
-                  {submitting
-                    ? "Creating account…"
-                    : `Create ${role} account`}
+                  {submitting ? "Creating account…" : "Create student account"}
                 </Button>
               </form>
             </div>

@@ -1,10 +1,15 @@
 "use client";
 
-// Central fetch wrapper for the future real API.
-// - attaches cookies automatically (session cookie is httpOnly)
-// - 401 → clears session and redirects to /login
+// Central fetch wrapper for the Express API.
+// - attaches the Supabase Bearer token (auth mechanism) + cookies
+// - 401 → signs out of Supabase, then redirects to /login?reason=session
+//        (no redirect when already on /login — avoids loops)
 // - 403 → redirects to /unauthorized
 // - surfaces a toast on failure via the registered toast handler
+//
+// credentials:"include" is kept because the backend CORS uses
+// credentials:true with explicit origins; the Bearer token is what
+// actually authenticates.
 
 import { getSupabase } from "@/lib/supabase/client";
 
@@ -30,6 +35,14 @@ export class ApiError extends Error {
   }
 }
 
+function redirectTo(path: string) {
+  if (typeof window === "undefined") return;
+  if (window.location.pathname === path.split("?")[0]) return;
+  // Full reload prevents stale client state after auth changes.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.href = path;
+}
+
 export async function apiFetch<T>(
   path: string,
   init?: RequestInit & { toastOnError?: boolean }
@@ -37,7 +50,8 @@ export async function apiFetch<T>(
   const { toastOnError = true, headers: initHeaders, ...rest } = init ?? {};
   let res: Response;
   try {
-    // Real mode: attach the Supabase access token. Mock mode sends none.
+    // Attach the Supabase access token — the Bearer token is the auth
+    // mechanism for every API call.
     let token: string | null = null;
     const sb = getSupabase();
     if (sb) {
@@ -61,19 +75,16 @@ export async function apiFetch<T>(
   }
 
   if (res.status === 401) {
-    if (typeof window !== "undefined") {
-      // Full reload prevents stale client state after a rejected token.
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.href = "/login";
+    const sb = getSupabase();
+    if (sb) {
+      // Clear the dead session before sending the user back to login.
+      await sb.auth.signOut().catch(() => {});
     }
+    redirectTo("/login?reason=session");
     throw new ApiError("Unauthenticated", 401);
   }
   if (res.status === 403) {
-    if (typeof window !== "undefined") {
-      // Full reload prevents stale client state after a forbidden response.
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.href = "/unauthorized";
-    }
+    redirectTo("/unauthorized");
     throw new ApiError("Forbidden", 403);
   }
   if (!res.ok) {
@@ -88,8 +99,4 @@ export async function apiFetch<T>(
     throw new ApiError(message, res.status);
   }
   return res.json() as Promise<T>;
-}
-
-export function apiDelay(ms = 300): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }

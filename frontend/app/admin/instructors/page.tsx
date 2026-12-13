@@ -7,7 +7,6 @@ import { useAppStore } from "@/lib/store";
 import { registerInstructorSchema } from "@/lib/validation/schemas";
 import * as studentsApi from "@/lib/api/students";
 import { apiFetch } from "@/lib/api/client";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { Widget } from "@/components/data/Widget";
 import { Column, DataTable } from "@/components/data/DataTable";
 import { Button } from "@/components/ui/Button";
@@ -17,26 +16,19 @@ import { Can } from "@/components/ui/Can";
 import { AdminRecentMessagesWidget } from "@/components/domain/AdminRightWidget";
 import { Profile } from "@/lib/types";
 
-const REAL_MODE = isSupabaseConfigured();
-
 export default function AdminInstructorsPage() {
-  const { profiles, scope, refresh, pushToast } = useAppStore();
+  const { profiles, scope, pushToast } = useAppStore();
 
   const [instructors, setInstructors] = useState<Profile[]>([]);
   const [reloadKey, setReloadKey] = useState(0);
 
   const load = useCallback(async () => {
-    if (REAL_MODE) {
-      try {
-        const res = await apiFetch<{ data: Profile[] }>("/profiles");
-        setInstructors(res.data.filter((p) => p.role === "instructor"));
-        return;
-      } catch {
-        setInstructors([]);
-        return;
-      }
+    try {
+      const res = await apiFetch<{ data: Profile[] }>("/profiles");
+      setInstructors(res.data.filter((p) => p.role === "instructor"));
+    } catch {
+      setInstructors(profiles.filter((p) => p.role === "instructor"));
     }
-    setInstructors(profiles.filter((p) => p.role === "instructor"));
   }, [profiles]);
 
   useEffect(() => {
@@ -105,7 +97,6 @@ export default function AdminInstructorsPage() {
       setTempPassword(result.temporary_password);
       pushToast("Instructor account created.", "mint");
       setReloadKey((k) => k + 1);
-      if (!REAL_MODE) await refresh();
     } catch (err) {
       pushToast(
         err instanceof Error ? err.message : "Could not create instructor.",

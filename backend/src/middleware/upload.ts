@@ -7,7 +7,7 @@ import { HttpError } from "./auth";
 
 export type UploadKind = "video" | "resource" | "image" | "submission";
 
-const RULES: Record<UploadKind, { maxBytes: number; mime: string[]; ext: string[]; label: string }> = {
+export const RULES: Record<UploadKind, { maxBytes: number; mime: string[]; ext: string[]; label: string }> = {
   video: {
     maxBytes: 50 * 1024 * 1024,
     mime: ["video/mp4", "video/webm"],
@@ -56,6 +56,26 @@ export function makeUpload(kind: UploadKind, field = "file") {
       cb(null, true);
     },
   }).single(field);
+}
+
+// Validate a file descriptor against a kind's rules WITHOUT multer — used by
+// the signed direct-to-Storage upload flow where the file never passes
+// through Express.
+export function checkFileRule(
+  kind: UploadKind,
+  file: { name: string; size: number; type: string }
+): { ok: true } | { ok: false; error: string } {
+  const rule = RULES[kind];
+  const ext = `.${(file.name.split(".").pop() ?? "").toLowerCase()}`;
+  const mimeOk = rule.mime.includes(file.type);
+  const extOk = rule.ext.includes(ext);
+  if (!mimeOk || !extOk) {
+    return { ok: false, error: `Unsupported file. Allowed: ${rule.label}.` };
+  }
+  if (file.size <= 0 || file.size > rule.maxBytes) {
+    return { ok: false, error: "File is too large." };
+  }
+  return { ok: true };
 }
 
 // multer errors → HttpError

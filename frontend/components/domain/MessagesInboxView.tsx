@@ -3,7 +3,6 @@
 import React, { useState } from "react";
 import { Megaphone } from "lucide-react";
 import { useAppStore } from "@/lib/store";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { Role } from "@/lib/types";
 import { Widget } from "@/components/data/Widget";
 import { Tabs } from "@/components/ui/Tabs";
@@ -17,7 +16,6 @@ export function MessagesInboxView({ role }: { role: Role }) {
     messages,
     announcements,
     batches,
-    enrollments,
     currentProfile,
     sendMessage,
     markAnnouncementRead,
@@ -27,41 +25,10 @@ export function MessagesInboxView({ role }: { role: Role }) {
 
   const [tab, setTab] = useState<"direct" | "announcements">("direct");
 
-  // Build 1-on-1 threads visible to current role. Peers are limited to users
-  // the current user can actually reach: existing thread participants,
-  // batchmates/instructors of their batches, and the admin desk.
+  // Build 1-on-1 threads visible to current role. Peers come from the API
+  // (/message-peers) — it applies the same can-message rules server-side.
   const dmMessages = messages.filter((m) => !m.batch_id);
-
-  const reachableIds = new Set<string>();
-  dmMessages.forEach((m) => {
-    if (m.sender_id === currentProfile.id && m.recipient_id) {
-      reachableIds.add(m.recipient_id);
-    }
-    if (m.recipient_id === currentProfile.id) {
-      reachableIds.add(m.sender_id);
-    }
-  });
-  enrollments.forEach((e) => {
-    if (e.student_id !== currentProfile.id) reachableIds.add(e.student_id);
-  });
-  const myBatchIds = new Set([
-    ...enrollments.map((e) => e.batch_id),
-    ...(role === "instructor" ? batches.map((b) => b.id) : []),
-  ]);
-  batches
-    .filter((b) => myBatchIds.has(b.id))
-    .forEach((b) => reachableIds.add(b.instructor_id));
-  profiles
-    .filter((p) => p.role === "admin")
-    .forEach((p) => reachableIds.add(p.id));
-
-  // Peers come from the API (/message-peers) in production — it applies the
-  // same can-message rules server-side. Mock mode keeps the derived list.
-  const peers = isSupabaseConfigured()
-    ? messagePeers
-    : profiles.filter(
-        (p) => p.id !== currentProfile.id && reachableIds.has(p.id)
-      );
+  const peers = messagePeers;
 
   const conversations: InboxConversation[] = peers
     .filter((p) =>

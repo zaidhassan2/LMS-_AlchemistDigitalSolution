@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Overlays";
 import { Input } from "@/components/ui/FormControls";
 import { HourTimeline } from "@/components/domain/DashboardItems";
+import { NotEnrolledNotice } from "@/components/domain/NotEnrolledNotice";
+import * as submissionsApi from "@/lib/api/submissions";
 import { Assignment, Submission } from "@/lib/types";
 
 export default function StudentAssignmentsPage() {
@@ -20,10 +22,13 @@ export default function StudentAssignmentsPage() {
     assignments,
     submissions,
     courses,
+    enrollments,
     submitAssignment,
     searchQuery,
     scope,
     quizQuestions,
+    refresh,
+    pushToast,
   } = useAppStore();
 
   const [activeAssignmentId, setActiveAssignmentId] = useState<string | null>(
@@ -34,6 +39,7 @@ export default function StudentAssignmentsPage() {
   const [file, setFile] = useState<File | null>(null);
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [uploadPct, setUploadPct] = useState<number | null>(null);
 
   const studentRows = assignments
     .map((asg) => {
@@ -73,7 +79,7 @@ export default function StudentAssignmentsPage() {
     setFile(f);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeAssignmentId || submitting) return;
     const asg = assignments.find((a) => a.id === activeAssignmentId);
@@ -109,13 +115,45 @@ export default function StudentAssignmentsPage() {
 
     setFormError("");
     setSubmitting(true);
-    submitAssignment(activeAssignmentId, {
+    setUploadPct(wantsFile && file ? 0 : null);
+
+    const payload = {
       github_url: wantsGithub ? trimmedUrl : undefined,
       file_name: wantsFile && file ? file.name : undefined,
       file: wantsFile ? file ?? undefined : undefined,
-    });
+    };
+
+    // File submissions upload direct to Storage (sign → PUT → confirm) with
+    // a real progress bar; await it so the modal shows live progress and
+    // surfaces errors instead of closing early.
+    if (wantsFile && file) {
+      try {
+        await submissionsApi.submitAssignment(
+          scope,
+          activeAssignmentId,
+          payload,
+          setUploadPct
+        );
+        pushToast("Assignment submitted for instructor review.", "mint");
+        await refresh();
+        setActiveAssignmentId(null);
+      } catch (err) {
+        setFormError(
+          err instanceof Error && err.message
+            ? err.message
+            : "Upload failed. Please try again."
+        );
+      } finally {
+        setSubmitting(false);
+        setUploadPct(null);
+      }
+      return;
+    }
+
+    submitAssignment(activeAssignmentId, payload);
     setTimeout(() => {
       setSubmitting(false);
+      setUploadPct(null);
       setActiveAssignmentId(null);
     }, 500);
   };
@@ -154,6 +192,7 @@ export default function StudentAssignmentsPage() {
         />
       }
     >
+      {enrollments.length === 0 && <NotEnrolledNotice />}
       <Widget
         title="Course assignments"
         countText={`${studentRows.length} items · sorted by deadline`}
@@ -326,6 +365,24 @@ export default function StudentAssignmentsPage() {
                 {formError}
               </p>
             )}
+            {uploadPct !== null && (
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[12px] font-medium text-muted">
+                    Uploading {file?.name}
+                  </span>
+                  <span className="text-[12px] font-bold text-ink">
+                    {uploadPct}%
+                  </span>
+                </div>
+                <div className="h-1.5 rounded-pill bg-canvas overflow-hidden">
+                  <div
+                    className="h-full rounded-pill bg-electric transition-all"
+                    style={{ width: `${uploadPct}%` }}
+                  />
+                </div>
+              </div>
+            )}
             <div className="flex justify-end gap-2 pt-2">
               <Button
                 variant="outline"
@@ -335,7 +392,11 @@ export default function StudentAssignmentsPage() {
                 Cancel
               </Button>
               <Button type="submit" variant="electric" disabled={submitting}>
-                {submitting ? "Submitting…" : "Submit assignment"}
+                {submitting
+                  ? uploadPct !== null
+                    ? `Uploading… ${uploadPct}%`
+                    : "Submitting…"
+                  : "Submit assignment"}
               </Button>
             </div>
           </form>

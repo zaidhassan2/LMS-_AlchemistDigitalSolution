@@ -50,8 +50,8 @@ export async function register(req: AuthedRequest, res: Response) {
   res.status(201).json({ data: { profile, temporary_password }, error: null });
 }
 
-// Public self-registration — no auth required. Role limited to
-// student|instructor by the schema; admin can never self-register.
+// Public self-registration — students only. Any "role" field in the body is
+// rejected by the strict schema; admin can never self-register.
 export async function registerPublic(req: AuthedRequest, res: Response) {
   const input = parseBody(registerPublicSchema, req.body);
   const { profile } = await registerPublicService(input);

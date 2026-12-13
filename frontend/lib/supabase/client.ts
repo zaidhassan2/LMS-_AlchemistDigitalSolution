@@ -3,8 +3,9 @@
 import { createBrowserClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-// Real Supabase Auth client. Returns null when env vars are missing so the
-// app can fall back to the mock session/demo mode for local UI work.
+// Real Supabase Auth client. Env vars are required — see next.config.mjs,
+// which fails the production build (or shows a config-error page in dev)
+// when they are missing.
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;

@@ -69,22 +69,30 @@ function PromoCard({
   role,
   pendingDuesTotal,
   toGradeCount,
+  nextBatch,
   collapsed,
 }: {
   role: Role;
   pendingDuesTotal: number;
   toGradeCount: number;
+  nextBatch?: { name: string; start_date: string };
   collapsed: boolean;
 }) {
   if (collapsed) return null;
 
   const content =
     role === "student"
-      ? {
-          text: "Batch 05 opens 05 Jan. Refer a friend, get PKR 5,000 off your next instalment.",
-          href: "/student/classes",
-          label: "View batch perks",
-        }
+      ? nextBatch
+        ? {
+            text: `${nextBatch.name} starts ${nextBatch.start_date}. View your classes →`,
+            href: "/student/classes",
+            label: "View classes",
+          }
+        : {
+            text: "New batches open regularly. View your classes →",
+            href: "/student/classes",
+            label: "View classes",
+          }
       : role === "admin"
       ? {
           text: `${formatPKR(pendingDuesTotal)} in dues pending. Review fees →`,
@@ -137,7 +145,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
 export function AppShell({
   role,
   title,
-  dateLabel = "Friday, 11 December 2026",
+  dateLabel,
   rightWidget,
   children,
 }: {
@@ -165,6 +173,9 @@ export function AppShell({
     unreadAnnouncementsCount,
     unreadDirectMessagesCount,
     currentProfile,
+    payments,
+    bootstrapError,
+    retryBootstrap,
   } = useAppStore();
 
   const [collapsed, setCollapsed] = useState(false);
@@ -225,70 +236,79 @@ export function AppShell({
     return pathname.startsWith(href);
   };
 
-  // Profile panel 3 progress rings per role
-  const studentRings: {
-    value: number;
-    label: string;
-    sublabel: string;
-    large: boolean;
-  }[] = enrollments.slice(0, 3).map((e) => {
+  // Profile panel progress rings — computed from real store data only.
+  type Ring = { value: number; label: string; sublabel: string; large: boolean };
+  const avg = (xs: number[]) =>
+    xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0;
+
+  const studentRings: Ring[] = enrollments.slice(0, 3).map((e) => {
     const course = courses.find((c) => c.id === e.course_id);
     return {
       value: e.progress_pct,
       label: course?.title ?? "Course",
-      sublabel: e.level,
+      sublabel: `${e.lessons_completed}/${e.lessons_total} lessons`,
       large: false,
     };
   });
-  while (studentRings.length < 3) {
-    studentRings.push({ value: 0, label: "—", sublabel: "", large: false });
-  }
-  studentRings[1] = { ...studentRings[1], large: true };
+  if (studentRings[1]) studentRings[1] = { ...studentRings[1], large: true };
+
+  const myBatches =
+    role === "instructor"
+      ? batches.filter((b) => b.instructor_id === activeProfile.id)
+      : batches;
+
+  const instructorRings: Ring[] = [
+    {
+      value: avg(myBatches.map((b) => b.completion_pct)),
+      label: "Completion",
+      sublabel: "My batches",
+      large: false,
+    },
+    {
+      value: avg(myBatches.map((b) => b.attendance_pct)),
+      label: "Attendance",
+      sublabel: "My batches",
+      large: true,
+    },
+    {
+      value: myBatches.reduce((s, b) => s + b.student_count, 0),
+      label: "Students",
+      sublabel: "Enrolled",
+      large: false,
+    },
+  ];
+
+  const totalPaid = payments.reduce((s, p) => s + (p.paid_pkr ?? 0), 0);
+  const totalDue = payments.reduce((s, p) => s + (p.amount_pkr ?? 0), 0);
+  const adminRings: Ring[] = [
+    {
+      value: avg(batches.map((b) => b.attendance_pct)),
+      label: "Attendance",
+      sublabel: "All batches",
+      large: false,
+    },
+    {
+      value: avg(batches.map((b) => b.completion_pct)),
+      label: "Completion",
+      sublabel: "Academy avg",
+      large: true,
+    },
+    {
+      value: totalDue > 0 ? Math.round((totalPaid / totalDue) * 100) : 0,
+      label: "Fee Paid",
+      sublabel: "All accounts",
+      large: false,
+    },
+  ];
 
   const ringSet =
+    role === "student" ? studentRings : role === "instructor" ? instructorRings : adminRings;
+  const hasRingData =
     role === "student"
-      ? studentRings
+      ? enrollments.length > 0
       : role === "instructor"
-      ? [
-          {
-            value: batches[1]?.completion_pct ?? 66,
-            label: "Data B-02",
-            sublabel: "22 students",
-            large: false,
-          },
-          {
-            value: batches[0]?.completion_pct ?? 80,
-            label: "Web B-04",
-            sublabel: "28 students",
-            large: true,
-          },
-          {
-            value: batches[2]?.completion_pct ?? 72,
-            label: "UI/UX B-03",
-            sublabel: "24 students",
-            large: false,
-          },
-        ]
-      : [
-          {
-            value: 86,
-            label: "Attendance",
-            sublabel: "All batches",
-            large: false,
-          },
-          {
-            value: 71,
-            label: "Completion",
-            sublabel: "Academy avg",
-            large: true,
-          },
-          {
-            value: 79,
-            label: "Fee Paid",
-            sublabel: "This term",
-            large: false,
-          },
-        ];
+      ? myBatches.length > 0
+      : batches.length > 0 || payments.length > 0;
 
   const handleLogout = async () => {
     await apiLogout();
@@ -300,12 +320,47 @@ export function AppShell({
   const settingsHref = `/${role}/settings`;
   const settingsActive = pathname.startsWith(settingsHref);
 
+  // Real profile subtitle: student → enrolled course + batch (or "Not
+  // enrolled yet"); instructor → own batch count; admin → "Administrator".
+  const primaryEnrollment = [...enrollments].sort(
+    (a, b) => b.progress_pct - a.progress_pct
+  )[0];
+  const primaryCourse = primaryEnrollment
+    ? courses.find((c) => c.id === primaryEnrollment.course_id)
+    : undefined;
+  const primaryBatch = primaryEnrollment
+    ? batches.find((b) => b.id === primaryEnrollment.batch_id)
+    : undefined;
+  const myBatchCount =
+    role === "instructor"
+      ? batches.filter((b) => b.instructor_id === activeProfile.id).length
+      : 0;
+
   const profileSubtitle =
     role === "student"
-      ? "Student · Web Dev — Batch 04"
+      ? primaryCourse
+        ? `${primaryCourse.title}${primaryBatch ? ` · ${primaryBatch.name}` : ""}`
+        : "Not enrolled yet"
       : role === "instructor"
-      ? "Lead Instructor · 3 Batches"
-      : "Academy Operations · Lahore";
+      ? myBatchCount > 0
+        ? `Instructor · ${myBatchCount} batch${myBatchCount === 1 ? "" : "es"}`
+        : "Instructor"
+      : "Administrator";
+
+  // Next upcoming batch for the student promo card (real data only).
+  const nextBatch = [...batches]
+    .filter((b) => b.is_active)
+    .sort((a, b) => a.start_date.localeCompare(b.start_date))[0];
+
+  // Today's date, rendered fresh on every mount — never a hardcoded label.
+  const resolvedDateLabel =
+    dateLabel ??
+    new Date().toLocaleDateString("en-PK", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
 
   const renderRightPanelContent = () => (
     <div className="space-y-6">
@@ -322,18 +377,24 @@ export function AppShell({
         <p className="text-[13px] text-muted mt-0.5">{profileSubtitle}</p>
 
         {/* 3 progress rings (middle one larger) */}
-        <div className="grid grid-cols-3 items-end gap-2 w-full mt-5">
-          {ringSet.map((r) => (
-            <ProgressRing
-              key={r.label}
-              value={r.value}
-              size={r.large ? 86 : 64}
-              strokeWidth={r.large ? 8 : 6}
-              label={r.label}
-              sublabel={r.sublabel}
-            />
-          ))}
-        </div>
+        {hasRingData ? (
+          <div className="grid grid-cols-3 items-end gap-2 w-full mt-5">
+            {ringSet.map((r) => (
+              <ProgressRing
+                key={r.label}
+                value={r.value}
+                size={r.large ? 86 : 72}
+                strokeWidth={r.large ? 8 : 6}
+                label={r.label}
+                sublabel={r.sublabel}
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="text-[13px] text-muted mt-5 text-center">
+            No progress data yet.
+          </p>
+        )}
       </div>
 
       {rightWidget && (
@@ -510,6 +571,7 @@ export function AppShell({
               role={role}
               pendingDuesTotal={pendingDuesTotal}
               toGradeCount={toGradeCount}
+              nextBatch={nextBatch}
               collapsed={collapsed}
             />
           </div>
@@ -520,6 +582,23 @@ export function AppShell({
           id="main-content"
           className="flex-1 min-w-0 px-1 sm:px-2 py-2"
         >
+          {bootstrapError && (
+            <div
+              role="alert"
+              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-widget border border-rose/30 bg-rose-bg px-4 py-3"
+            >
+              <p className="text-[14px] font-medium text-rose">
+                {bootstrapError}
+              </p>
+              <button
+                type="button"
+                onClick={retryBootstrap}
+                className="rounded-pill bg-electric px-4 py-1.5 text-[13px] font-semibold text-white hover:opacity-90"
+              >
+                Retry
+              </button>
+            </div>
+          )}
           {/* PageHeader */}
           <header className="flex flex-wrap items-start justify-between gap-4 mb-6">
             <div>
@@ -527,7 +606,7 @@ export function AppShell({
                 {title}
               </h1>
               <p className="text-[14px] font-medium text-muted mt-1.5">
-                {dateLabel}
+                {resolvedDateLabel}
               </p>
             </div>
 

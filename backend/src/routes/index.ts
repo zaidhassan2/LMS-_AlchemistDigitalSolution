@@ -11,6 +11,7 @@ import * as assessCtrl from "../controllers/assessments";
 import * as commsCtrl from "../controllers/comms";
 import { bootstrap as bootstrapCtrl } from "../controllers/bootstrap";
 import { makeUpload, uploadErrorHandler } from "../middleware/upload";
+import * as uploadsCtrl from "../controllers/uploads";
 
 const router = Router();
 
@@ -90,6 +91,10 @@ router.get("/lessons/:lessonId", requireAuth, h(contentCtrl.getLesson));
 router.patch("/lessons/:lessonId", requireAuth, requireRole("admin", "instructor"), h(contentCtrl.updateLesson));
 router.delete("/lessons/:lessonId", requireAuth, requireRole("admin", "instructor"), h(contentCtrl.deleteLesson));
 router.patch("/courses/:courseId/lessons/reorder", requireAuth, requireRole("admin", "instructor"), h(contentCtrl.reorderLessons));
+
+// ── Direct-to-Storage uploads (bypasses the ~4.5 MB serverless body limit) ──
+router.post("/uploads/sign", requireAuth, h(uploadsCtrl.sign));
+router.post("/uploads/confirm", requireAuth, h(uploadsCtrl.confirm));
 
 // ── Lesson uploads + resources ────────────────────────────────────────────
 router.post(

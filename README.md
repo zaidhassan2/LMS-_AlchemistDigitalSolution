@@ -53,6 +53,7 @@ RLS sits in Postgres: the API forwards the **user's JWT** on every normal query,
 - **Files:** private buckets served via 60-second signed URLs only.
 - **Certificates:** random `FGL-YYYY-####` IDs, issued once per student+course, public verify exposes safe fields only (SECURITY DEFINER RPC).
 - **Transport:** helmet, strict CORS (frontend origin only), `trust proxy`, 1 MB JSON limit, global + stricter auth/verify/message rate limits, central error handler (no stack/SQL leaks), request-id logs without bodies.
+- **Rate limits on serverless:** the in-memory limiter is **per instance** — on Vercel each cold start gets a fresh counter, so it is a first line of defense only. Real protection comes from Supabase RLS/storage policies, the service-role boundary, and Supabase Auth's own limits.
 
 ## Folder structure
 
@@ -90,6 +91,11 @@ cp backend/.env.example backend/.env        # fill SUPABASE_* + CORS_ORIGINS
 
 # 3. Database — Supabase dashboard → SQL editor
 #    paste supabase/schema.sql, run once (idempotent)
+#    IMPORTANT: keep public sign-up DISABLED
+#    (Authentication → Sign In / Providers → Email → "Allow new users to
+#    sign up" OFF). Accounts are created only through our backend —
+#    students self-register via POST /auth/register (role forced to
+#    "student"), instructors/admins are created by admins.
 
 # 4. Seed — creates 7 auth users + full catalog
 cd ..
@@ -229,14 +235,15 @@ All routes under `/api/v1`, `{ data, error }` envelope, Bearer JWT required unle
 ## Deployment
 
 - **Frontend → Vercel:** root directory `frontend`, build `npm run build`, env: the 3 `NEXT_PUBLIC_*` vars. Framework preset: Next.js.
-- **Backend → Render:** `render.yaml` blueprint (rootDir `backend`, `npm ci && npm run build`, `npm start`, health check `/api/v1/health`). Set the `sync:false` env vars in the dashboard.
-- **Backend → Vercel (alternative):** `backend/` also ships a serverless wrapper (`backend/api/index.ts` + `backend/vercel.json`). Create a second Vercel project with **Root Directory = `backend`** — no build command needed; Vercel compiles the function automatically. Caveats vs Render: ~4.5 MB request-body limit (large video/resource uploads will fail — keep `STORAGE_MODE=supabase`), cold starts on every idle period, and in-memory rate limits reset per instance. Render is recommended for production.
+- **Backend → Vercel (current production):** `backend/` ships a serverless wrapper (`backend/api/index.ts` + `backend/vercel.json`). Create a Vercel project with **Root Directory = `backend`**. Large files bypass the ~4.5 MB body limit via signed direct-to-Storage uploads (`POST /uploads/sign` → browser → `POST /uploads/confirm`). Full env-var list and verification steps: **`docs/DEPLOY.md`**.
+- **Backend → Render (alternative):** `render.yaml` blueprint (rootDir `backend`, `npm ci && npm run build`, `npm start`, health check `/api/v1/health`). Set the `sync:false` env vars in the dashboard.
 - **Supabase Auth checklist:** Dashboard → Authentication → URL Configuration → **Site URL** = Vercel URL; **Redirect URLs** add it too. Seeded users are email-confirmed, so no confirmation email is needed for them.
 - **Cold starts:** Render free tier sleeps after ~15 min idle — the first request can take **30–60 s**. `/api/v1/health` wakes it.
 
 ## Known limitations
 
-- Frontend service layer still targets the mock store in some flows; the Express API is complete and tested — full frontend wiring is the remaining step.
+- The app runs **only** in real Supabase mode — there is no mock/demo fallback. Missing `NEXT_PUBLIC_*` env vars fail the production build (dev shows a configuration-error page).
+- Public self-registration is **students only**; instructors/admins are created by admins. Keep Supabase "Allow new users to sign up" **disabled**.
 - `STORAGE_MODE=local` + `AUTH_MODE=local-jwt` exist **only** for local dev without Supabase; production must use real Supabase.
 - Quiz time-limit enforcement trusts client-reported `elapsed_seconds` (+60 s grace) — acceptable for MVP, tighten with server-side attempt sessions later.
 - Realtime messaging badges are poll-based; Supabase Realtime is a future upgrade.

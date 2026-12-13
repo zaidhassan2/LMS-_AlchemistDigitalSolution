@@ -61,11 +61,12 @@ export function ProgressRing({
           />
         </svg>
         <span
-          className={`absolute font-display font-semibold text-ink ${
+          className={`absolute font-display font-semibold text-ink leading-none tracking-tight ${
             size >= 90 ? "text-[18px]" : "text-[14px]"
           }`}
         >
-          {clamped}%
+          {clamped}
+          <span className="text-[0.72em]">%</span>
         </span>
       </div>
       {label && (

@@ -13,6 +13,7 @@ import {
   HourTimeline,
   scheduleToTimelineBlocks,
 } from "@/components/domain/DashboardItems";
+import { NotEnrolledNotice } from "@/components/domain/NotEnrolledNotice";
 
 type PerfDatum = { label: string; score: number; isBest?: boolean };
 
@@ -111,6 +112,11 @@ export default function StudentDashboardPage() {
     ];
   }, [lessonProgress, submissions, assignments]);
 
+  const lessonsCompletedThisWeek = useMemo(
+    () => timeWeeks[0]?.days.reduce((s, d) => s + d.video, 0) ?? 0,
+    [timeWeeks]
+  );
+
   // Enrollments are already scoped to the signed-in student by the service.
   const studentEnrollments = enrollments.filter((e) => {
     if (!searchQuery) return true;
@@ -153,15 +159,19 @@ export default function StudentDashboardPage() {
         />
       }
     >
-      {/* Top charts row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <BarChartWidget
-          title="Lesson performance"
-          data={perfBars}
-          footerText="8 lessons completed this week"
-        />
-        <CapsuleBarChart title="Time spent learning" weeks={timeWeeks} />
-      </div>
+      {enrollments.length === 0 ? (
+        <NotEnrolledNotice />
+      ) : (
+        /* Top charts row */
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <BarChartWidget
+            title="Lesson performance"
+            data={perfBars}
+            footerText={`${lessonsCompletedThisWeek} lesson${lessonsCompletedThisWeek === 1 ? "" : "s"} completed this week`}
+          />
+          <CapsuleBarChart title="Time spent learning" weeks={timeWeeks} />
+        </div>
+      )}
 
       {/* Courses + Announcement Card */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">

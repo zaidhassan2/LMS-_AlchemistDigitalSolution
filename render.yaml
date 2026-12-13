@@ -22,10 +22,13 @@ services:
         sync: false
       - key: FRONTEND_URL
         sync: false
+      # CORS_ORIGINS must equal the EXACT frontend origin — https scheme,
+      # no trailing slash, no path (e.g. https://app.example.com). The
+      # browser compares origins byte-for-byte; a mismatch silently blocks
+      # every API call.
       - key: CORS_ORIGINS
         sync: false
-      - key: PORT
-        sync: false
+      # PORT is injected by Render automatically — do not set it here.
       - key: STORAGE_MODE
         value: supabase
       - key: RATE_LIMIT_WINDOW_MS

@@ -7,9 +7,10 @@ import {
   MiniCalendar,
   WeekCalendar,
 } from "@/components/domain/CalendarWidgets";
+import { NotEnrolledNotice } from "@/components/domain/NotEnrolledNotice";
 
 export default function StudentSchedulePage() {
-  const { scheduleEvents, searchQuery } = useAppStore();
+  const { scheduleEvents, enrollments, searchQuery } = useAppStore();
 
   const filtered = scheduleEvents.filter((ev) =>
     searchQuery
@@ -24,6 +25,7 @@ export default function StudentSchedulePage() {
       title="Schedule"
       rightWidget={<MiniCalendar events={filtered} />}
     >
+      {enrollments.length === 0 && <NotEnrolledNotice />}
       <WeekCalendar events={filtered} />
     </AppShell>
   );
