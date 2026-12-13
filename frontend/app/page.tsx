@@ -688,9 +688,12 @@ export default function LandingPage() {
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8 pb-8 border-b border-white/15">
             <div className="md:col-span-2 space-y-3">
               <div className="inline-flex items-center gap-2.5">
-                <span className="w-7 h-7 rounded-[8px] bg-electric inline-flex items-center justify-center">
-                  <span className="w-2.5 h-2.5 rounded-[2px] bg-volt inline-block" />
-                </span>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/logo-mark.svg"
+                  alt="Forgeline Academy"
+                  className="w-8 h-8 rounded-[10px]"
+                />
                 <span className="font-display text-[19px] font-bold text-white">
                   Forgeline Academy
                 </span>

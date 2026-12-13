@@ -44,9 +44,12 @@ export function LandingNav() {
       <div className="mx-auto max-w-[1280px]">
         <div className="flex items-center justify-between gap-4">
           <Link href="/" className="inline-flex items-center gap-2.5 shrink-0">
-            <span className="w-7 h-7 rounded-[8px] bg-electric inline-flex items-center justify-center">
-              <span className="w-2.5 h-2.5 rounded-[2px] bg-volt inline-block" />
-            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo-mark.svg"
+              alt="Forgeline Academy"
+              className="w-8 h-8 rounded-[10px] shrink-0"
+            />
             <span className="font-display text-[19px] font-bold tracking-tight text-ink">
               Forgeline
             </span>

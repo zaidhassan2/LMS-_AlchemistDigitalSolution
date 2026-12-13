@@ -28,6 +28,12 @@ export const metadata: Metadata = {
   title: "Forgeline Academy — Coding & IT Training Portal",
   description:
     "Batch-based coding and IT training academy portal for students, instructors, and administration.",
+  openGraph: {
+    title: "Forgeline Academy — Coding & IT Training Portal",
+    description:
+      "Batch-based coding and IT training academy portal for students, instructors, and administration.",
+    images: ["/images/campus-studio.jpg"],
+  },
 };
 
 export default function RootLayout({

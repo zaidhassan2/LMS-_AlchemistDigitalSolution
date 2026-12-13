@@ -243,7 +243,12 @@ export function CertificatePreview({
     <div className="rounded-panel bg-surface border-4 border-electric p-6 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-line">
         <div className="flex items-center gap-2.5">
-          <span className="w-7 h-7 rounded-[8px] bg-electric inline-block" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo-mark.svg"
+            alt="Forgeline Academy"
+            className="w-8 h-8 rounded-[10px]"
+          />
           <span className="font-display text-[18px] font-bold text-ink">
             Forgeline Academy
           </span>

@@ -97,9 +97,12 @@ function RegisterForm() {
             </Link>
 
             <div className="flex items-center gap-2.5 mb-6">
-              <span className="w-8 h-8 rounded-[10px] bg-volt inline-flex items-center justify-center">
-                <span className="w-3 h-3 rounded-[3px] bg-ink inline-block" />
-              </span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo-mark-volt.svg"
+                alt="Forgeline Academy"
+                className="w-9 h-9 rounded-[10px] shrink-0"
+              />
               <span className="font-display text-[20px] font-bold text-white">
                 Forgeline
               </span>

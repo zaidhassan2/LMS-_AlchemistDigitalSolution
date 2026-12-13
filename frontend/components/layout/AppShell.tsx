@@ -50,9 +50,12 @@ type NavItem = {
 function BrandMark({ collapsed = false }: { collapsed?: boolean }) {
   return (
     <Link href="/" aria-label="Forgeline Academy home" className="inline-flex items-center gap-2.5 group">
-      <span className="w-8 h-8 rounded-[10px] bg-electric inline-flex items-center justify-center shrink-0">
-        <span className="w-3 h-3 rounded-[3px] bg-volt inline-block" />
-      </span>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/logo-mark.svg"
+        alt="Forgeline Academy"
+        className="w-8 h-8 rounded-[10px] shrink-0"
+      />
       {!collapsed && (
         <span className="font-display text-[18px] font-bold tracking-tight text-electric">
           Forgeline
