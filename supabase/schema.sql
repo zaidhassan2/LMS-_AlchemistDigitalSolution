@@ -839,6 +839,47 @@ drop policy if exists payments_admin_write on public.payments;
 create policy payments_admin_write on public.payments for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
 
+-- payment_requests: student-initiated payment submissions awaiting admin
+-- review. Approving one records the payment atomically; declining just
+-- marks the request. Status transitions happen service-side only.
+create table if not exists public.payment_requests (
+  id uuid primary key default gen_random_uuid(),
+  payment_id uuid not null references public.payments (id) on delete cascade,
+  student_id uuid not null references public.profiles (id) on delete cascade,
+  amount_pkr int not null check (amount_pkr > 0),
+  note text not null default '',
+  status text not null default 'pending' check (status in ('pending', 'approved', 'declined')),
+  created_at timestamptz not null default now(),
+  reviewed_at timestamptz,
+  reviewed_by uuid references public.profiles (id)
+);
+
+alter table public.payment_requests enable row level security;
+
+drop policy if exists payment_requests_select on public.payment_requests;
+create policy payment_requests_select on public.payment_requests for select to authenticated
+  using (public.is_admin() or student_id = auth.uid());
+
+drop policy if exists payment_requests_insert on public.payment_requests;
+create policy payment_requests_insert on public.payment_requests for insert to authenticated
+  with check (
+    public.current_role() = 'student'
+    and student_id = auth.uid()
+    and exists (
+      select 1 from public.payments p
+      where p.id = payment_id and p.student_id = auth.uid()
+    )
+  );
+
+-- Status transitions (approve/decline) are admin-only. Students can never
+-- update their own request rows.
+drop policy if exists payment_requests_admin_update on public.payment_requests;
+create policy payment_requests_admin_update on public.payment_requests for update to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+create index if not exists idx_payment_requests_student on public.payment_requests (student_id);
+create index if not exists idx_payment_requests_status on public.payment_requests (status);
+
 -- assignments ----------------------------------------------------------------
 drop policy if exists assignments_select on public.assignments;
 create policy assignments_select on public.assignments for select to authenticated

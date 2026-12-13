@@ -101,3 +101,136 @@ export async function getReceiptData(
     status: paymentStatus(p.status),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Payment requests — student submits, admin approves/declines.
+// ---------------------------------------------------------------------------
+export interface PaymentRequestDTO {
+  id: string;
+  payment_id: string;
+  student_id: string;
+  student_name?: string;
+  receipt_no?: string;
+  instalment_label?: string;
+  amount_pkr: number;
+  note: string;
+  status: "pending" | "approved" | "declined";
+  created_at: string;
+  reviewed_at?: string;
+}
+
+function toPaymentRequestDTO(r: Record<string, unknown>): PaymentRequestDTO {
+  return {
+    id: r.id as string,
+    payment_id: r.payment_id as string,
+    student_id: r.student_id as string,
+    student_name: (r.student_name as string) ?? undefined,
+    receipt_no: (r.receipt_no as string) ?? undefined,
+    instalment_label: (r.instalment_label as string) ?? undefined,
+    amount_pkr: r.amount_pkr as number,
+    note: (r.note as string) ?? "",
+    status: r.status as PaymentRequestDTO["status"],
+    created_at: displayDate(r.created_at as string),
+    reviewed_at: r.reviewed_at ? displayDate(r.reviewed_at as string) : undefined,
+  };
+}
+
+export async function listPaymentRequests(
+  db: Db, role: Role, userId: string
+): Promise<PaymentRequestDTO[]> {
+  let q = db.from("payment_requests").select("*").order("created_at", { ascending: false });
+  if (role === "student") q = q.eq("student_id", userId);
+  const { data, error } = await q;
+  if (error) throw error;
+  const rows = data ?? [];
+  if (!rows.length) return [];
+
+  const studentIds = Array.from(new Set(rows.map((r) => r.student_id as string)));
+  const paymentIds = Array.from(new Set(rows.map((r) => r.payment_id as string)));
+  const [{ data: profs }, { data: pays }] = await Promise.all([
+    db.from("profiles").select("id, full_name").in("id", studentIds),
+    db.from("payments").select("id, receipt_no, instalment_label").in("id", paymentIds),
+  ]);
+  const nameById = new Map((profs ?? []).map((p) => [p.id, p.full_name as string]));
+  const payById = new Map((pays ?? []).map((p) => [p.id, p as Record<string, unknown>]));
+
+  return rows.map((r) => {
+    const pay = payById.get(r.payment_id as string);
+    return toPaymentRequestDTO({
+      ...r,
+      student_name: nameById.get(r.student_id as string),
+      receipt_no: pay?.receipt_no,
+      instalment_label: pay?.instalment_label,
+    });
+  });
+}
+
+export async function createPaymentRequest(
+  db: Db, userId: string,
+  input: { payment_id: string; amount_pkr: number; note?: string }
+): Promise<PaymentRequestDTO> {
+  // The payment account must belong to the student and have enough due.
+  const { data: p } = await db.from("payments")
+    .select("id, student_id, due_pkr").eq("id", input.payment_id).maybeSingle();
+  if (!p || p.student_id !== userId) throw new HttpError(404, "Payment account not found.");
+  if ((p.due_pkr as number) <= 0) throw new HttpError(422, "This account has no outstanding dues.");
+  if (input.amount_pkr > (p.due_pkr as number)) {
+    throw new HttpError(422, `Amount cannot exceed the outstanding due of ${p.due_pkr}.`);
+  }
+  const { data, error } = await db.from("payment_requests").insert({
+    payment_id: input.payment_id,
+    student_id: userId,
+    amount_pkr: input.amount_pkr,
+    note: (input.note ?? "").trim(),
+  }).select().single();
+  if (error) throw new HttpError(500, "Could not submit payment request.");
+  const { data: prof } = await db.from("profiles").select("full_name").eq("id", userId).maybeSingle();
+  const { data: pay } = await db.from("payments").select("receipt_no, instalment_label").eq("id", input.payment_id).maybeSingle();
+  return toPaymentRequestDTO({
+    ...data,
+    student_name: prof?.full_name,
+    receipt_no: pay?.receipt_no,
+    instalment_label: pay?.instalment_label,
+  });
+}
+
+async function getPendingRequest(db: Db, requestId: string) {
+  const { data, error } = await db.from("payment_requests")
+    .select("*").eq("id", requestId).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new HttpError(404, "Payment request not found.");
+  if (data.status !== "pending") throw new HttpError(409, "This request was already reviewed.");
+  return data;
+}
+
+// Approve = atomically record the payment, then mark the request reviewed.
+// The payment write goes through the caller's client so record_payment's
+// admin check still applies.
+export async function approvePaymentRequest(
+  db: Db, requestId: string, adminId: string
+): Promise<PaymentRequestDTO> {
+  const req = await getPendingRequest(db, requestId);
+  await recordPayment(db, req.payment_id as string, req.amount_pkr as number);
+  const { error } = await db.from("payment_requests").update({
+    status: "approved",
+    reviewed_at: new Date().toISOString(),
+    reviewed_by: adminId,
+  }).eq("id", requestId);
+  if (error) throw new HttpError(500, "Payment recorded but request update failed.");
+  return listPaymentRequests(db, "admin", adminId)
+    .then((rows) => rows.find((r) => r.id === requestId)!)
+    .catch(() => toPaymentRequestDTO({ ...req, status: "approved" }));
+}
+
+export async function declinePaymentRequest(
+  db: Db, requestId: string, adminId: string
+): Promise<PaymentRequestDTO> {
+  const req = await getPendingRequest(db, requestId);
+  const { error } = await db.from("payment_requests").update({
+    status: "declined",
+    reviewed_at: new Date().toISOString(),
+    reviewed_by: adminId,
+  }).eq("id", requestId);
+  if (error) throw new HttpError(500, "Could not decline request.");
+  return toPaymentRequestDTO({ ...req, status: "declined" });
+}

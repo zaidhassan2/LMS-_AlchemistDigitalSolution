@@ -316,7 +316,7 @@ export function AppProvider({
         title: "You have pending fee dues",
         time: "Now",
         unread: true,
-        href: s.role === "admin" ? "/admin/fees" : "/student",
+        href: s.role === "admin" ? "/admin/fees" : "/student/fees",
       });
     }
     return items;

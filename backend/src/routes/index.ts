@@ -56,6 +56,10 @@ router.put("/batches/:batchId/attendance", requireAuth, requireRole("admin", "in
 router.get("/payments", requireAuth, requireRole("admin", "student"), h(feesCtrl.list));
 router.post("/payments/record", requireAuth, requireRole("admin"), h(feesCtrl.record));
 router.get("/payments/:id/receipt.pdf", requireAuth, requireRole("admin", "student"), h(feesCtrl.receiptPdf));
+router.get("/payment-requests", requireAuth, h(feesCtrl.listRequests));
+router.post("/payment-requests", requireAuth, requireRole("student"), h(feesCtrl.createRequest));
+router.post("/payment-requests/:id/approve", requireAuth, requireRole("admin"), h(feesCtrl.approveRequest));
+router.post("/payment-requests/:id/decline", requireAuth, requireRole("admin"), h(feesCtrl.declineRequest));
 
 // ── Courses ───────────────────────────────────────────────────────────────
 router.get("/courses", requireAuth, h(contentCtrl.listCourses));

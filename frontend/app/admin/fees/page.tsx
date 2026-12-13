@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAppStore } from "@/lib/store";
-import { Payment } from "@/lib/types";
+import { Payment, PaymentRequest } from "@/lib/types";
 import { Widget } from "@/components/data/Widget";
 import { Column, DataTable } from "@/components/data/DataTable";
 import { StatusPill } from "@/components/ui/Badges";
@@ -15,6 +15,7 @@ import { AdminRecentMessagesWidget } from "@/components/domain/AdminRightWidget"
 import { recordPaymentSchema } from "@/lib/validation/schemas";
 import { Can } from "@/components/ui/Can";
 import { formatPKR } from "@/lib/utils";
+import * as feesApi from "@/lib/api/fees";
 
 export default function AdminFeesPage() {
   const {
@@ -23,7 +24,37 @@ export default function AdminFeesPage() {
     pendingDuesTotal,
     recordPayment,
     searchQuery,
+    scope,
+    refresh,
   } = useAppStore();
+
+  const [requests, setRequests] = useState<PaymentRequest[]>([]);
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
+
+  const loadRequests = useCallback(() => {
+    feesApi
+      .listPaymentRequests(scope)
+      .then(setRequests)
+      .catch(() => setRequests([]));
+  }, [scope]);
+
+  useEffect(() => {
+    loadRequests();
+  }, [loadRequests]);
+
+  const handleReview = async (requestId: string, action: "approve" | "decline") => {
+    if (reviewingId) return;
+    setReviewingId(requestId);
+    try {
+      await feesApi.reviewPaymentRequest(scope, requestId, action);
+      loadRequests();
+      if (action === "approve") await refresh();
+    } catch {
+      // apiFetch already surfaced the error toast.
+    } finally {
+      setReviewingId(null);
+    }
+  };
 
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedPaymentId, setSelectedPaymentId] = useState(
@@ -149,6 +180,69 @@ export default function AdminFeesPage() {
       title="Fees & Instalments"
       rightWidget={<AdminRecentMessagesWidget />}
     >
+      <Widget
+        title="Payment requests"
+        countText={`${requests.filter((r) => r.status === "pending").length} awaiting review`}
+      >
+        {requests.length === 0 ? (
+          <p className="rounded-row bg-canvas px-4 py-6 text-center text-[15px] text-muted">
+            No student payment requests yet.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {requests.map((r) => (
+              <div
+                key={r.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-row bg-canvas px-4 py-3"
+              >
+                <div className="min-w-0">
+                  <p className="font-semibold text-[15px] text-ink">
+                    {r.student_name ?? "Student"} · {formatPKR(r.amount_pkr)}
+                  </p>
+                  <p className="text-[13px] text-muted mt-0.5">
+                    {r.instalment_label || r.receipt_no} · {r.created_at}
+                    {r.note ? ` · ${r.note}` : ""}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <StatusPill
+                    tone={
+                      r.status === "approved"
+                        ? "mint"
+                        : r.status === "declined"
+                        ? "rose"
+                        : "butter"
+                    }
+                  >
+                    {r.status === "pending" ? "Awaiting review" : r.status}
+                  </StatusPill>
+                  {r.status === "pending" && (
+                    <Can permission="fee:record">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={reviewingId === r.id}
+                        onClick={() => handleReview(r.id, "decline")}
+                      >
+                        Decline
+                      </Button>
+                      <Button
+                        variant="electric"
+                        size="sm"
+                        disabled={reviewingId === r.id}
+                        onClick={() => handleReview(r.id, "approve")}
+                      >
+                        {reviewingId === r.id ? "…" : "Approve"}
+                      </Button>
+                    </Can>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Widget>
+
       <Widget
         title="Instalment ledger"
         countText={`${visiblePayments.length} accounts`}

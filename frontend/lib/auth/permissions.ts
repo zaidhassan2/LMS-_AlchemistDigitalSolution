@@ -126,6 +126,7 @@ export const NAV_BY_ROLE: Record<Role, NavSpec[]> = {
     { permission: "portal:view", href: "/student/classes", label: "My Classes" },
     { permission: "portal:view", href: "/student/schedule", label: "Schedule" },
     { permission: "portal:view", href: "/student/assignments", label: "Assignments" },
+    { permission: "portal:view", href: "/student/fees", label: "Fees" },
     { permission: "message:send", href: "/student/messages", label: "Messages" },
     { permission: "certificate:view-own", href: "/student/certificate", label: "Certificate" },
   ],

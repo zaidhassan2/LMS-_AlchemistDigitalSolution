@@ -247,3 +247,19 @@ export type NotificationItem = {
   unread: boolean;
   href: string;
 };
+
+export type PaymentRequestStatus = "pending" | "approved" | "declined";
+
+export type PaymentRequest = {
+  id: string;
+  payment_id: string;
+  student_id: string;
+  student_name?: string;
+  receipt_no?: string;
+  instalment_label?: string;
+  amount_pkr: number;
+  note: string;
+  status: PaymentRequestStatus;
+  created_at: string;
+  reviewed_at?: string;
+};

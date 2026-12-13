@@ -57,6 +57,12 @@ export const recordPaymentSchema = z.object({
   amount_pkr: z.coerce.number().positive().max(10_000_000),
 });
 
+export const paymentRequestSchema = z.object({
+  payment_id: uuid,
+  amount_pkr: z.coerce.number().int().positive().max(10_000_000),
+  note: z.string().trim().max(500).optional(),
+});
+
 export const profileUpdateSchema = z.object({
   full_name: z.string().trim().min(3).max(80),
   phone: pakistanPhone,
