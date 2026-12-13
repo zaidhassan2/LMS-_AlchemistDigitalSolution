@@ -52,6 +52,28 @@ type ToastMessage = {
   tone: "mint" | "electric" | "rose";
 };
 
+// Payload returned by GET /api/v1/bootstrap — one roundtrip for the whole
+// dashboard dataset. Shapes match the individual endpoint DTOs.
+type BootstrapPayload = {
+  profiles: Profile[];
+  peers: Profile[];
+  courses: Course[];
+  batches: Batch[];
+  enrollments: Enrollment[];
+  modules: Module[];
+  lessons: Lesson[];
+  progress: LessonProgress[];
+  assignments: Assignment[];
+  submissions: Submission[];
+  payments: Payment[];
+  announcements: (Announcement & { is_read: boolean })[];
+  messages: Message[];
+  certificates: Certificate[];
+  schedule: ScheduleEvent[];
+  quizQuestions: Record<string, QuizQuestion[]>;
+  stats: { toGradeCount: number; pendingDuesPkr: number };
+};
+
 type AppContextValue = {
   session: Session | null;
   sessionReady: boolean;
@@ -231,8 +253,126 @@ export function AppProvider({
     return () => registerToastHandler(null);
   }, []);
 
+  // Bell dropdown items derived from real unread data (announcements,
+  // direct messages, grading queue, fee dues) instead of static fixtures.
+  const deriveNotifications = (
+    p: Profile[],
+    anns: (Announcement & { is_read: boolean })[],
+    msgs: Message[],
+    subs: Submission[],
+    pays: Payment[]
+  ): NotificationItem[] => {
+    const s = scopeRef.current;
+    const items: NotificationItem[] = [];
+    const annHref =
+      s.role === "admin"
+        ? "/admin/announcements"
+        : s.role === "instructor"
+        ? "/instructor/announcements"
+        : "/student";
+    for (const a of anns.filter((x) => !x.is_read).slice(0, 5)) {
+      items.push({
+        id: `ann-${a.id}`,
+        role: s.role,
+        title: `New announcement: ${a.title}`,
+        time: a.created_at,
+        unread: true,
+        href: annHref,
+      });
+    }
+    const senderName = (id: string) =>
+      p.find((x) => x.id === id)?.full_name ?? "Someone";
+    const seenSenders = new Set<string>();
+    for (const m of msgs
+      .filter((x) => !x.batch_id && x.is_unread && x.sender_id !== s.userId)
+      .slice(0, 5)) {
+      if (seenSenders.has(m.sender_id)) continue;
+      seenSenders.add(m.sender_id);
+      items.push({
+        id: `msg-${m.id}`,
+        role: s.role,
+        title: `New message from ${senderName(m.sender_id)}`,
+        time: m.sent_at,
+        unread: true,
+        href: `${s.role === "student" ? "/student" : s.role === "instructor" ? "/instructor" : "/admin"}/messages`,
+      });
+    }
+    if ((s.role === "admin" || s.role === "instructor") && subs.some((x) => x.status === "submitted")) {
+      items.push({
+        id: "grade-queue",
+        role: s.role,
+        title: `${subs.filter((x) => x.status === "submitted").length} submission(s) waiting for grading`,
+        time: "Now",
+        unread: true,
+        href: s.role === "admin" ? "/admin" : "/instructor/grading",
+      });
+    }
+    if (pays.some((x) => x.due_pkr > 0)) {
+      items.push({
+        id: "fee-dues",
+        role: s.role,
+        title: "You have pending fee dues",
+        time: "Now",
+        unread: true,
+        href: s.role === "admin" ? "/admin/fees" : "/student",
+      });
+    }
+    return items;
+  };
+
+  const applyBootstrap = (d: BootstrapPayload) => {
+    setProfiles(d.profiles);
+    setMessagePeers(d.peers);
+    setCourses(d.courses);
+    setBatches(d.batches);
+    setEnrollments(d.enrollments);
+    setModules(d.modules);
+    setLessons(d.lessons);
+    setLessonProgress(d.progress);
+    setAssignments(d.assignments);
+    setSubmissions(d.submissions);
+    setPayments(d.payments);
+    setAnnouncements(
+      d.announcements.map((a) => ({ ...a, batch_id: a.batch_id ?? "" }))
+    );
+    setMessages(d.messages);
+    setCertificates(d.certificates);
+    setScheduleEvents(d.schedule);
+    setToGradeCount(d.stats.toGradeCount);
+    setPendingDues(d.stats.pendingDuesPkr);
+    setQuizQuestions(
+      Object.fromEntries(
+        Object.entries(d.quizQuestions).map(([id, qs]) => [
+          id,
+          qs.map((q) => ({ ...q, correct_index: q.correct_index ?? -1 })),
+        ])
+      )
+    );
+    setNotifications(
+      deriveNotifications(
+        d.profiles,
+        d.announcements,
+        d.messages,
+        d.submissions,
+        d.payments
+      )
+    );
+  };
+
   const refresh = async () => {
     const s = scopeRef.current;
+    // Fast path: single /bootstrap roundtrip when the API supports it.
+    if (isSupabaseConfigured()) {
+      try {
+        const res = await apiFetchClient<{ data: BootstrapPayload }>(
+          "/bootstrap"
+        );
+        applyBootstrap(res.data);
+        return;
+      } catch {
+        // Fall through to the per-endpoint path (older backend deploy).
+      }
+    }
     // allSettled: one failing endpoint must not blank the whole dashboard.
     const results = await Promise.allSettled([
       studentsApi.listAllProfiles(s),
@@ -327,65 +467,8 @@ export function AppProvider({
     );
     setQuizQuestions(Object.fromEntries(quizEntries));
 
-    // Bell dropdown: derive items from real unread data (announcements,
-    // direct messages, grading queue, fee dues) instead of static fixtures.
     if (isSupabaseConfigured()) {
-      const s = scopeRef.current;
-      const items: NotificationItem[] = [];
-      const annHref =
-        s.role === "admin"
-          ? "/admin/announcements"
-          : s.role === "instructor"
-          ? "/instructor/announcements"
-          : "/student";
-      for (const a of anns.filter((x) => !x.is_read).slice(0, 5)) {
-        items.push({
-          id: `ann-${a.id}`,
-          role: s.role,
-          title: `New announcement: ${a.title}`,
-          time: a.created_at,
-          unread: true,
-          href: annHref,
-        });
-      }
-      const senderName = (id: string) =>
-        p.find((x) => x.id === id)?.full_name ?? "Someone";
-      const seenSenders = new Set<string>();
-      for (const m of msgs
-        .filter((x) => !x.batch_id && x.is_unread && x.sender_id !== s.userId)
-        .slice(0, 5)) {
-        if (seenSenders.has(m.sender_id)) continue;
-        seenSenders.add(m.sender_id);
-        items.push({
-          id: `msg-${m.id}`,
-          role: s.role,
-          title: `New message from ${senderName(m.sender_id)}`,
-          time: m.sent_at,
-          unread: true,
-          href: `${s.role === "student" ? "/student" : s.role === "instructor" ? "/instructor" : "/admin"}/messages`,
-        });
-      }
-      if ((s.role === "admin" || s.role === "instructor") && subs.some((x) => x.status === "submitted")) {
-        items.push({
-          id: "grade-queue",
-          role: s.role,
-          title: `${subs.filter((x) => x.status === "submitted").length} submission(s) waiting for grading`,
-          time: "Now",
-          unread: true,
-          href: s.role === "admin" ? "/admin" : "/instructor/grading",
-        });
-      }
-      if (pays.some((x) => x.due_pkr > 0)) {
-        items.push({
-          id: "fee-dues",
-          role: s.role,
-          title: "You have pending fee dues",
-          time: "Now",
-          unread: true,
-          href: s.role === "admin" ? "/admin/fees" : "/student",
-        });
-      }
-      setNotifications(items);
+      setNotifications(deriveNotifications(p, anns, msgs, subs, pays));
     }
   };
 
