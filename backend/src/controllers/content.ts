@@ -202,5 +202,7 @@ export async function completeLesson(req: AuthedRequest, res: Response) {
 
 export async function publicCatalog(_req: AuthedRequest, res: Response) {
   const { getPublicCatalog } = await import("../services/publicCatalog");
+  // Public marketing data — safe to cache at the CDN edge briefly.
+  res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
   res.json({ data: await getPublicCatalog(), error: null });
 }

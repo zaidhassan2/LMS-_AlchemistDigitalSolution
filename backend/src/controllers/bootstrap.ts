@@ -99,6 +99,8 @@ export async function bootstrap(req: AuthedRequest, res: Response) {
       })
   );
 
+  const profile = await safe(studentsSvc.getProfile(db, userId), null);
+
   const toGradeCount =
     role === "student"
       ? 0
@@ -110,6 +112,15 @@ export async function bootstrap(req: AuthedRequest, res: Response) {
 
   res.json({
     data: {
+      // Session identity rides along so the client can bootstrap auth + data
+      // in this single roundtrip (replaces the separate /auth/me call).
+      user: {
+        userId,
+        role,
+        name: profile?.full_name ?? "",
+        email: profile?.email ?? "",
+      },
+      profile,
       profiles,
       peers,
       courses,
