@@ -22,7 +22,7 @@ export function Tabs({
   return (
     <div
       role="tablist"
-      className={`inline-flex flex-wrap items-center gap-1.5 rounded-pill bg-surface p-1.5 border border-line ${className}`}
+      className={`inline-flex flex-nowrap max-w-full items-center gap-1.5 overflow-x-auto rounded-pill bg-surface p-1.5 border border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${className}`}
     >
       {items.map((item) => {
         const active = item.id === value;
@@ -33,7 +33,7 @@ export function Tabs({
             type="button"
             aria-selected={active}
             onClick={() => onChange(item.id)}
-            className={`inline-flex items-center gap-2 rounded-pill px-4 py-2 text-[14px] font-semibold transition-colors ${
+            className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-pill px-4 py-2 text-[14px] font-semibold transition-colors ${
               active
                 ? "bg-ink text-white"
                 : "text-text hover:bg-electric-50 hover:text-electric"
@@ -70,7 +70,7 @@ export function SegmentedControl<T extends string>({
   return (
     <div
       role="group"
-      className={`inline-flex flex-nowrap items-center gap-1 overflow-x-auto rounded-pill bg-canvas p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible ${className}`}
+      className={`inline-flex flex-nowrap max-w-full items-center gap-1 overflow-x-auto rounded-pill bg-canvas p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${className}`}
     >
       {options.map((opt) => {
         const active = opt.value === value;

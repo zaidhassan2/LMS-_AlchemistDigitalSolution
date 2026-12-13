@@ -238,7 +238,7 @@ export function SettingsView({ role }: { role: Role }) {
               }
               error={pwErrors.current_password}
             />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-4">
               <Input
                 label="New password"
                 type="password"

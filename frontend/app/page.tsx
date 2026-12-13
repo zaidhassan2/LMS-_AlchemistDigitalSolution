@@ -358,7 +358,7 @@ export default function LandingPage() {
         className="rounded-panel bg-surface p-6 sm:p-10 lg:p-12 overflow-visible"
       >
         <div className="mx-auto max-w-[1280px] space-y-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
             <div>
               <p className="text-[14px] font-bold uppercase tracking-[0.06em] text-electric mb-2">
                 01 — Courses
@@ -420,7 +420,7 @@ export default function LandingPage() {
       {/* 4. "02 — Learning tracks" — --canvas block */}
       <section className="rounded-panel bg-canvas p-6 sm:p-10 lg:p-12">
         <div className="mx-auto max-w-[1280px] space-y-6">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
             <div>
               <p className="text-[14px] font-bold uppercase tracking-[0.06em] text-electric mb-2">
                 02 — Learning tracks
