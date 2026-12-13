@@ -1,10 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAppStore } from "@/lib/store";
-import * as analyticsApi from "@/lib/api/analytics";
 import { StatRow, StatWidget, Widget } from "@/components/data/Widget";
 import { Donut } from "@/components/data/Charts";
 import { ProgressBar } from "@/components/data/Progress";
@@ -24,14 +23,16 @@ export default function AdminDashboardPage() {
     searchQuery,
   } = useAppStore();
 
-  const [academyStats, setAcademyStats] = useState({
-    activeStudents: 0,
-    avgBatchCompletion: 0,
-    activeBatchesCount: 0,
-  });
-  useEffect(() => {
-    analyticsApi.getAcademyStats().then(setAcademyStats).catch(() => {});
-  }, []);
+  // Real aggregates computed from the scoped store data — no mock fixtures.
+  const academyStats = {
+    activeStudents: new Set(enrollments.map((e) => e.student_id)).size,
+    avgBatchCompletion: batches.length
+      ? Math.round(
+          batches.reduce((sum, b) => sum + b.completion_pct, 0) / batches.length
+        )
+      : 0,
+    activeBatchesCount: batches.filter((b) => b.is_active).length,
+  };
 
   const publishedCount = courses.filter((c) => c.status === "Published").length;
 
@@ -45,7 +46,9 @@ export default function AdminDashboardPage() {
     );
   });
 
-  const bestCompletion = Math.max(...batches.map((b) => b.completion_pct));
+  const bestCompletion = batches.length
+    ? Math.max(...batches.map((b) => b.completion_pct))
+    : 0;
 
   const feeSlices = (() => {
     const counts = { Paid: 0, Installment: 0, Pending: 0 };
@@ -83,7 +86,7 @@ export default function AdminDashboardPage() {
         <StatWidget
           label="Avg batch completion"
           value={`${academyStats.avgBatchCompletion}%`}
-          meta="+6% this quarter"
+          meta={`${batches.length} cohorts tracked`}
         />
         <StatWidget
           label="Pending dues"
