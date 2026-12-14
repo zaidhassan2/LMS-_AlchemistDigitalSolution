@@ -195,9 +195,11 @@ export async function registerPublic(
   const userId = await createAuthUser(input.email, input.password, input.full_name, input.role, { ban: true });
   try {
     await completeProfile(serviceClient, userId, input.full_name, input.phone);
+    // Set the role explicitly via the service client — the auth.users
+    // trigger is a fallback, and the role guard allows service-role writes.
     const { error } = await serviceClient
       .from("profiles")
-      .update({ status: "pending", signup_note: input.note ?? "" })
+      .update({ status: "pending", signup_note: input.note ?? "", role: input.role })
       .eq("id", userId);
     if (error) throw new HttpError(500, "Could not save the registration request.");
   } catch (e) {
@@ -220,7 +222,10 @@ export async function registerInstructor(
   const tempPassword = randomPassword();
   const userId = await createAuthUser(input.email, tempPassword, input.full_name, "instructor");
   const profile = await completeProfile(db, userId, input.full_name, input.phone);
-  return { profile, temporary_password: tempPassword };
+  // Ensure profiles.role matches app_metadata even if the auth trigger is
+  // stale — service-role write bypasses the role guard.
+  await serviceClient.from("profiles").update({ role: "instructor" }).eq("id", userId);
+  return { profile: { ...profile, role: "instructor" }, temporary_password: tempPassword };
 }
 
 // Admin-only: creates the Supabase Auth user (role in app_metadata ONLY),

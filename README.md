@@ -2,7 +2,7 @@
 
 A role-based Learning Management System for a Pakistani coding academy — public course catalog, admin/instructor/student portals, video lessons, assignments & quizzes, attendance, fees with receipts, certificates with public verification, and 1-on-1 messaging.
 
-**Stack:** Next.js 14 (App Router) + TypeScript + Tailwind · Express + TypeScript API · Supabase (PostgreSQL + Auth + Storage) · pdfkit + qrcode for documents.
+**Stack:** Next.js 16 (App Router) + TypeScript + Tailwind · Express + TypeScript API · Supabase (PostgreSQL + Auth + Storage) · pdfkit + qrcode for documents.
 
 ## Features by role
 
@@ -26,7 +26,7 @@ A role-based Learning Management System for a Pakistani coding academy — publi
                                                │ NEXT_PUBLIC_API_URL
                                                ▼
                                     ┌──────────────────────┐
-                                    │  Express API (Render)│
+                                    │ Express API (Vercel) │
                                     │  backend/  :4000     │
                                     │  helmet · cors · zod │
                                     │  rate limits · pdfkit│
@@ -65,8 +65,8 @@ RLS sits in Postgres: the API forwards the **user's JWT** on every normal query,
 │   ├── app/           routes: admin/, instructor/, student/, verify/, login/
 │   ├── components/    domain + shared UI
 │   ├── lib/           api services, auth, validation, types
-│   └── middleware.ts  session + role route guards
-├── backend/           Express API (Render root directory)
+│   └── proxy.ts       session + role route guards
+├── backend/           Express API (Vercel serverless root directory)
 │   └── src/{config,middleware,routes,controllers,services,validation,utils}
 ├── supabase/
 │   ├── schema.sql     idempotent schema + RLS + helpers + RPCs
@@ -131,8 +131,8 @@ For a **fully local** stack without Supabase Auth/Storage: run Postgres + PostgR
 | `SUPABASE_URL` | Same project URL |
 | `SUPABASE_ANON_KEY` | Verifies user JWTs |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Server-only** privileged client |
-| `PORT` | Listen port (Render injects it) |
-| `NODE_ENV` | `production` on Render |
+| `PORT` | Listen port (platform injects it) |
+| `NODE_ENV` | `production` on Vercel |
 | `CORS_ORIGINS` | Comma-separated allowed origins |
 | `FRONTEND_URL` | Used in certificate PDF verify links |
 | `RATE_LIMIT_*` | Window/max ceilings |
@@ -251,6 +251,7 @@ All routes under `/api/v1`, `{ data, error }` envelope, Bearer JWT required unle
 - Quiz time-limit enforcement trusts client-reported `elapsed_seconds` (+60 s grace) — acceptable for MVP, tighten with server-side attempt sessions later.
 - Realtime messaging badges are poll-based; Supabase Realtime is a future upgrade.
 - Replacing a lesson video does **not** delete the previous file from Storage — old objects remain until cleaned up manually (same for replaced resources/submissions).
+- Certificate PDFs are also visible to the owning instructor (in addition to the student and admins).
 - `npm audit` may flag transitive dev deps; run `npm audit fix` before release if desired.
 
 ## License

@@ -144,12 +144,9 @@ begin
      10,null,'graded',false,now()-interval '2 days',v_i1,now()-interval '2 days')
   on conflict (id) do nothing;
 
-  insert into payments (student_id, batch_id, instalment_label, amount_pkr, paid_pkr,
-    due_pkr, due_date, paid_at, status) values
-    (v_s1,v_b_mrn,'Instalment 1 of 3',15000,15000,30000,current_date+20,now()-interval '80 days','installment_plan'),
-    (v_s3,v_b_data,'Full payment',35000,35000,0,null,now()-interval '48 days','paid'),
-    (v_s4,v_b_uiux,'Pending enrolment fee',38000,0,38000,current_date+12,null,'pending_dues')
-  on conflict do nothing;
+  -- Payments are seeded ONLY by scripts/seed.ts (idempotent by
+  -- student+batch+instalment_label). Do NOT insert payment rows here —
+  -- id-less inserts created duplicate fee rows on every run.
 
   -- Attendance: 6 sessions
   insert into attendance (batch_id, student_id, session_date, status, marked_by)

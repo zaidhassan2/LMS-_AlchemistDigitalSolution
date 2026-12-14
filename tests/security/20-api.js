@@ -177,6 +177,53 @@ async function main() {
   });
   record("duplicate registration email is rejected", dupReg.status === 409 || dupReg.status === 400, `status=${dupReg.status}`);
 
+  // New accounts must get profiles.role matching the requested role.
+  // (Requires GoTrue — skipped softly on envs without auth.admin.)
+  {
+    const stamp = Date.now();
+    const instReg = await call("POST", "/auth/register", {
+      body: {
+        full_name: "QA Instructor Probe",
+        email: `qa-inst-${stamp}@example.test`,
+        phone: "03007654321",
+        password: "QaProbe!2026",
+        role: "instructor",
+        note: "QA probe — 10 years teaching React.",
+      },
+    });
+    if (instReg.status === 201 || instReg.status === 200) {
+      const prof = await svc(`/profiles?email=eq.qa-inst-${stamp}%40example.test&select=role,status`);
+      const row = Array.isArray(prof.json) ? prof.json[0] : null;
+      record(
+        "public instructor signup gets profiles.role='instructor' + pending",
+        row?.role === "instructor" && row?.status === "pending",
+        JSON.stringify(row)
+      );
+    } else {
+      warn("instructor signup role check skipped", `register returned ${instReg.status} (auth.admin unavailable?)`);
+    }
+
+    const adminInst = await call("POST", "/auth/register-instructor", {
+      token: T.admin,
+      body: {
+        full_name: "QA Admin Instructor",
+        email: `qa-admin-inst-${stamp}@example.test`,
+        phone: "03007654322",
+      },
+    });
+    if (adminInst.status === 201 || adminInst.status === 200) {
+      const prof2 = await svc(`/profiles?email=eq.qa-admin-inst-${stamp}%40example.test&select=role`);
+      const row2 = Array.isArray(prof2.json) ? prof2.json[0] : null;
+      record(
+        "admin-created instructor gets profiles.role='instructor'",
+        row2?.role === "instructor",
+        JSON.stringify(row2)
+      );
+    } else {
+      warn("admin instructor role check skipped", `register-instructor returned ${adminInst.status}`);
+    }
+  }
+
   // ── Profile mass assignment ─────────────────────────────────────────────
   r = await call("GET", "/auth/me", { token: T.student });
   profileBefore = r.json?.data?.profile;
@@ -219,6 +266,8 @@ async function main() {
     (x) => !(x.json?.data ?? []).some((l) => l.status === "Draft" || l.course_id !== F.mern));
   expect("student course lesson shell excludes unenrolled course", await call("GET", `/courses/${F.uiux}/lessons`, { token: T.student }), 200,
     (x) => (x.json?.data ?? []).length === 0);
+  expect("student gets 404 for draft course lessons (matches GET /courses/:id)", await call("GET", `/courses/${F.uiuxDraft}/lessons`, { token: T.student }), 404);
+  expect("student gets 404 for draft course lessons 2", await call("GET", `/courses/${F.apiTestingDraft}/lessons`, { token: T.student }), 404);
   expect("student cannot obtain video URL for draft lesson", await call("GET", `/lessons/${F.lesson205}/video-url`, { token: T.student }), 404);
   expect("student cannot obtain video URL for unenrolled lesson", await call("GET", `/lessons/${F.lesson206}/video-url`, { token: T.student }), 404);
 
@@ -327,6 +376,26 @@ async function main() {
     token: T.student, body: { body: "IDOR probe" },
   }), 403);
   expect("stranger cannot mark conversation read", await call("POST", `/conversations/${F.convStranger}/read`, { token: T.student }), 403);
+
+  // Participant mark-read actually clears the unread count.
+  {
+    const probe = await svc("/messages", {
+      method: "POST", prefer: "return=representation",
+      body: { conversation_id: F.conv004, sender_id: U.instructor, body: "QA read-receipt probe" },
+    });
+    const probeId = Array.isArray(probe.json) ? probe.json[0]?.id : null;
+    if (probe.status === 201 && probeId) {
+      cleanup.push(async () => { await svc(`/messages?id=eq.${probeId}`, { method: "DELETE" }); });
+      expect("participant can mark conversation read", await call("POST", `/conversations/${F.conv004}/read`, { token: T.student }), 200);
+      const convs = await call("GET", "/conversations", { token: T.student });
+      const conv = (convs.json?.data ?? []).find((c) => c.id === F.conv004);
+      record("unread_count drops to 0 after mark-read", conv?.unread_count === 0, `unread=${conv?.unread_count}`);
+      const badge = await call("GET", "/notifications/unread", { token: T.student });
+      record("notifications/unread responds after mark-read", badge.status === 200, `status=${badge.status}`);
+    } else {
+      warn("mark-read probe skipped", `message insert returned ${probe.status}`);
+    }
+  }
   expect("student cannot start chat with another student (non-enumerating 404)", await call("POST", "/conversations", {
     token: T.student, body: { recipient_id: U.student2 },
   }), 404);

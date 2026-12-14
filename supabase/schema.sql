@@ -521,10 +521,13 @@ create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
   v_role user_role := 'student';
+  v_meta_role text := new.raw_app_meta_data ->> 'role';
   v_name text := coalesce(new.raw_user_meta_data ->> 'full_name', split_part(new.email, '@', 1));
 begin
-  if new.raw_app_meta_data ->> 'role' = 'instructor' then
-    v_role := 'instructor';
+  -- Role comes from app_metadata ONLY (never user_metadata), validated
+  -- against the enum; anything unexpected defaults to 'student'.
+  if v_meta_role in ('admin', 'instructor', 'student') then
+    v_role := v_meta_role::user_role;
   end if;
   insert into public.profiles (id, full_name, email, role, avatar_initials)
   values (

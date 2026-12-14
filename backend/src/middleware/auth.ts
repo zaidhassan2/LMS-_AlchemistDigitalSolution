@@ -161,8 +161,15 @@ export function errorHandler(
   if (err instanceof ZodError) {
     return res.status(400).json({ data: null, error: err.issues[0]?.message ?? "Validation failed." });
   }
-  // Body-parser / client errors (malformed JSON, oversized payload) must not
-  // be reported as 500. They carry an HTTP status but are not HttpError.
+  // Malformed JSON bodies (body-parser SyntaxError / entity.parse.failed).
+  if (
+    (err as { type?: string })?.type === "entity.parse.failed" ||
+    (err instanceof SyntaxError && (err as { status?: number }).status === 400)
+  ) {
+    return res.status(400).json({ data: null, error: "Invalid request body." });
+  }
+  // Body-parser / client errors (oversized payload etc.) must not be
+  // reported as 500. They carry an HTTP status but are not HttpError.
   const clientErr = err as { status?: number; type?: string };
   if (
     typeof clientErr?.status === "number" &&

@@ -366,6 +366,12 @@ export async function listLessons(db: Db, role: Role, userId: string, courseId?:
 export async function listCourseLessonsForViewer(
   db: Db, role: Role, userId: string, courseId: string
 ): Promise<LessonDTO[]> {
+  // Students get 404 for draft/unpublished courses — same non-enumerating
+  // behavior as GET /courses/:id.
+  if (role === "student") {
+    const { data: c } = await db.from("courses").select("status").eq("id", courseId).maybeSingle();
+    if (!c || c.status !== "published") throw new HttpError(404, "Course not found.");
+  }
   let allowed = false;
   if (role === "admin") allowed = true;
   else if (role === "instructor") {

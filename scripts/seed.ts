@@ -262,13 +262,27 @@ async function main() {
   await sb.from("submissions").upsert(submissions, { onConflict: "id" });
 
   // ---- Payments -------------------------------------------------------------------
+  // Idempotent by LOGICAL key (student + batch + instalment_label), not just
+  // id — seed.sql used to insert id-less rows on every run, creating dupes.
   const payments = [
     { id: "b0000000-0000-4000-8000-000000000c01", receipt_no: "", student_id: student1, batch_id: batchIds.mern, instalment_label: "Instalment 1 of 3", amount_pkr: 15000, paid_pkr: 15000, due_pkr: 30000, due_date: d(20), paid_at: ts(-80), status: "installment_plan" },
     { id: "b0000000-0000-4000-8000-000000000c02", receipt_no: "", student_id: student3, batch_id: batchIds.data, instalment_label: "Full payment", amount_pkr: 35000, paid_pkr: 35000, due_pkr: 0, due_date: null, paid_at: ts(-48), status: "paid" },
     { id: "b0000000-0000-4000-8000-000000000c03", receipt_no: "", student_id: student4, batch_id: batchIds.uiux, instalment_label: "Pending enrolment fee", amount_pkr: 38000, paid_pkr: 0, due_pkr: 38000, due_date: d(12), paid_at: null, status: "pending_dues" },
   ];
-  await sb.from("payments").upsert(payments, { onConflict: "id" });
-  console.log("submissions + payments ready");
+  const { data: existingPayments } = await sb
+    .from("payments")
+    .select("student_id, batch_id, instalment_label")
+    .in("student_id", payments.map((p) => p.student_id));
+  const seenKeys = new Set(
+    (existingPayments ?? []).map((p) => `${p.student_id}|${p.batch_id}|${p.instalment_label}`)
+  );
+  const newPayments = payments.filter(
+    (p) => !seenKeys.has(`${p.student_id}|${p.batch_id}|${p.instalment_label}`)
+  );
+  if (newPayments.length) {
+    await sb.from("payments").upsert(newPayments, { onConflict: "id" });
+  }
+  console.log(`payments ready (${newPayments.length} inserted, ${payments.length - newPayments.length} already present)`);
 
   // ---- Attendance (6 sessions) ------------------------------------------------------
   const sessionDates = [d(-30), d(-27), d(-24), d(-20), d(-17), d(-14)];
