@@ -170,6 +170,12 @@ async function main() {
     r.status === 200 || r.status === 201 || r.status === 400 || r.status === 409,
     `status=${r.status}`
   );
+  // Duplicate email must be rejected and must not leave a second profile —
+  // registerPublic rolls back the auth user if profile setup fails.
+  const dupReg = await call("POST", "/auth/register", {
+    body: { ...baseReg, role: "student" },
+  });
+  record("duplicate registration email is rejected", dupReg.status === 409 || dupReg.status === 400, `status=${dupReg.status}`);
 
   // ── Profile mass assignment ─────────────────────────────────────────────
   r = await call("GET", "/auth/me", { token: T.student });
@@ -625,6 +631,10 @@ async function main() {
         const okApprove = await call("POST", `/admin/registrations/${U.student4}/approve`, { token: T.admin, body: {} });
         expect("admin approve succeeds", okApprove, 200);
         expect("approved account can call the API", await call("GET", "/auth/me", { token: T.student4 }), 200);
+        // Approve is idempotent: re-approving an already-approved row re-runs
+        // the (safe) unban instead of erroring — covers the case where a
+        // previous approve unbanned but failed before saving the status.
+        expect("re-approve of approved account is idempotent", await call("POST", `/admin/registrations/${U.student4}/approve`, { token: T.admin, body: {} }), 200);
 
         // Reject keeps it blocked.
         await svc(`/profiles?id=eq.${U.student4}`, {

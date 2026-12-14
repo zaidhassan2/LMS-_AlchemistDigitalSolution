@@ -193,12 +193,22 @@ export async function registerPublic(
   input: RegisterPublicInput
 ): Promise<{ userId: string }> {
   const userId = await createAuthUser(input.email, input.password, input.full_name, input.role, { ban: true });
-  await completeProfile(serviceClient, userId, input.full_name, input.phone);
-  const { error } = await serviceClient
-    .from("profiles")
-    .update({ status: "pending", signup_note: input.note ?? "" })
-    .eq("id", userId);
-  if (error) throw new HttpError(500, "Could not save the registration request.");
+  try {
+    await completeProfile(serviceClient, userId, input.full_name, input.phone);
+    const { error } = await serviceClient
+      .from("profiles")
+      .update({ status: "pending", signup_note: input.note ?? "" })
+      .eq("id", userId);
+    if (error) throw new HttpError(500, "Could not save the registration request.");
+  } catch (e) {
+    // Roll back the auth user so a half-created account can't linger banned
+    // and invisible — the email stays reusable for a retry.
+    const { error: delErr } = await serviceClient.auth.admin.deleteUser(userId);
+    if (delErr) {
+      console.error("[auth] registerPublic rollback failed:", delErr.message);
+    }
+    throw e;
+  }
   return { userId };
 }
 

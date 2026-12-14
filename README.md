@@ -250,6 +250,7 @@ All routes under `/api/v1`, `{ data, error }` envelope, Bearer JWT required unle
 - `STORAGE_MODE=local` + `AUTH_MODE=local-jwt` exist **only** for local dev without Supabase; production must use real Supabase.
 - Quiz time-limit enforcement trusts client-reported `elapsed_seconds` (+60 s grace) — acceptable for MVP, tighten with server-side attempt sessions later.
 - Realtime messaging badges are poll-based; Supabase Realtime is a future upgrade.
+- Replacing a lesson video does **not** delete the previous file from Storage — old objects remain until cleaned up manually (same for replaced resources/submissions).
 - `npm audit` may flag transitive dev deps; run `npm audit fix` before release if desired.
 
 ## License

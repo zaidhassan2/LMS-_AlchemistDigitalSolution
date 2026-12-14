@@ -60,29 +60,38 @@ export async function approve(req: AuthedRequest, res: Response) {
   const { id } = parseParams(idParams, req.params);
   if (id === req.userId) throw new HttpError(400, "You cannot review your own account.");
   const reg = await loadRegistration(id);
-  if (reg.status !== "pending") {
-    throw new HttpError(409, `This request is already ${reg.status}.`);
+  if (reg.status === "rejected") {
+    throw new HttpError(409, "This request was rejected — delete it instead.");
   }
 
-  const { error: upErr } = await serviceClient
-    .from("profiles")
-    .update({
-      status: "approved",
-      reviewed_by: req.userId,
-      reviewed_at: new Date().toISOString(),
-      rejection_reason: null,
-    })
-    .eq("id", id)
-    .eq("status", "pending"); // idempotent: only a still-pending row changes
-  if (upErr) throw new HttpError(500, "Could not approve the registration.");
-
-  // Unban so the user can actually sign in.
+  // Unban FIRST: if it fails nothing has changed and the admin can simply
+  // retry. ban_duration:"none" is idempotent, so re-approving an already
+  // 'approved' row safely re-runs the unban (covers a previous run where the
+  // unban succeeded but the status update failed).
   const { error: banErr } = await serviceClient.auth.admin.updateUserById(id, {
     ban_duration: "none",
   });
   if (banErr) {
     console.error("[registrations] unban failed:", banErr.message);
-    throw new HttpError(500, "Account approved but sign-in could not be enabled. Try again.");
+    throw new HttpError(500, "Could not enable sign-in for this account. Try again.");
+  }
+
+  if (reg.status === "pending") {
+    const { error: upErr } = await serviceClient
+      .from("profiles")
+      .update({
+        status: "approved",
+        reviewed_by: req.userId,
+        reviewed_at: new Date().toISOString(),
+        rejection_reason: null,
+      })
+      .eq("id", id)
+      .eq("status", "pending"); // idempotent: only a still-pending row changes
+    if (upErr) {
+      // Unban already succeeded — the row is still pending, so a retry will
+      // re-run the (idempotent) unban and then this update.
+      throw new HttpError(500, "Account unbanned but approval could not be saved. Try again.");
+    }
   }
 
   const mail = await sendRegistrationEmail({

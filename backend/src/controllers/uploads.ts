@@ -173,8 +173,16 @@ export async function confirm(req: AuthedRequest, res: Response) {
     type: info.mimetype,
   });
   if (!realCheck.ok) {
-    // The object violates the rules — remove it so it can't be retried.
-    await removeObject(req.db, expectedBucket, input.path).catch(() => undefined);
+    // The object violates the rules — remove it via the service client so it
+    // can't be retried. Log (no PII) if removal itself fails.
+    try {
+      await removeObject(serviceClient, expectedBucket, input.path);
+    } catch (e) {
+      console.error(
+        "[uploads] failed to remove rejected object:",
+        e instanceof Error ? e.message : e
+      );
+    }
     throw new HttpError(422, realCheck.error);
   }
   await assertPathUnclaimed(req, input.path);
