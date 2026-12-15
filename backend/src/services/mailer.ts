@@ -47,6 +47,72 @@ function shell(title: string, bodyHtml: string): string {
 
 export type MailKind = "received" | "approved" | "rejected";
 
+export async function sendEnrollmentEmail(opts: {
+  kind: "enrollment_approved" | "enrollment_rejected";
+  to: string;
+  name: string;
+  courseTitle: string;
+  batchName: string;
+  feePlan: string;
+  reason?: string;
+}): Promise<{ email_sent: boolean }> {
+  if (!smtpConfigured()) {
+    console.warn(`[mailer] SMTP not configured — skipped ${opts.kind} email to ${opts.to}`);
+    return { email_sent: false };
+  }
+  const name = esc(opts.name);
+  const course = esc(opts.courseTitle);
+  const batch = esc(opts.batchName);
+  const plan = opts.feePlan === "installment" ? "instalment plan" : "full fee";
+  const feesUrl = `${config.frontendUrl}/student/fees`;
+
+  const content =
+    opts.kind === "enrollment_approved"
+      ? {
+          subject: `You're enrolled: ${opts.courseTitle} — Forgeline Academy`,
+          text: `Hi ${opts.name},\n\nYour enrolment in ${opts.courseTitle} (${opts.batchName}) has been approved on the ${plan}. Your fee account is ready — view it and pay here: ${feesUrl}\n\n— Forgeline Academy`,
+          html: shell(
+            "Enrolment approved",
+            `<p style="font-size:14px;color:#3C4350;line-height:1.6;">Hi ${name},</p>
+             <p style="font-size:14px;color:#3C4350;line-height:1.6;">Your enrolment in <strong>${course}</strong> (<strong>${batch}</strong>) has been approved on the <strong>${plan}</strong>.</p>
+             <p style="margin:20px 0;"><a href="${esc(feesUrl)}" style="display:inline-block;background:#2F5BFF;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:10px 20px;border-radius:999px;">View fee account</a></p>
+             <p style="font-size:12px;color:#8A93A3;">Or open: ${esc(feesUrl)}</p>`
+          ),
+        }
+      : {
+          subject: `Update on your ${opts.courseTitle} enrolment — Forgeline Academy`,
+          text: `Hi ${opts.name},\n\nYour enrolment request for ${opts.courseTitle} (${opts.batchName}) was not approved.${opts.reason ? `\n\nReason: ${opts.reason}` : ""}\n\n— Forgeline Academy`,
+          html: shell(
+            "Enrolment request update",
+            `<p style="font-size:14px;color:#3C4350;line-height:1.6;">Hi ${name},</p>
+             <p style="font-size:14px;color:#3C4350;line-height:1.6;">Your enrolment request for <strong>${course}</strong> (<strong>${batch}</strong>) was not approved.</p>
+             ${opts.reason ? `<p style="font-size:14px;color:#3C4350;line-height:1.6;"><strong>Reason:</strong> ${esc(opts.reason)}</p>` : ""}`
+          ),
+        };
+
+  try {
+    await Promise.race([
+      transporter().sendMail({
+        from: FROM,
+        to: opts.to,
+        subject: content.subject,
+        text: content.text,
+        html: content.html,
+      }),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error("SMTP timeout")), TIMEOUT_MS)
+      ),
+    ]);
+    return { email_sent: true };
+  } catch (e) {
+    console.error(
+      `[mailer] ${opts.kind} email to ${opts.to} failed:`,
+      e instanceof Error ? e.message : e
+    );
+    return { email_sent: false };
+  }
+}
+
 export async function sendRegistrationEmail(opts: {
   kind: MailKind;
   to: string;

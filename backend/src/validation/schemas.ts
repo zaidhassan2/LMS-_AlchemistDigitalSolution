@@ -75,6 +75,23 @@ export const paymentRequestSchema = z.object({
   payment_id: uuid,
   amount_pkr: z.coerce.number().int().positive().max(10_000_000),
   note: z.string().trim().max(500).optional(),
+  reference: z.string().trim().min(3, "Enter the transaction/reference id.").max(80),
+});
+
+export const enrollmentRequestSchema = z.object({
+  course_id: uuid,
+  batch_id: uuid,
+  fee_plan: z.enum(["full", "installment"]),
+  note: z.string().trim().max(300).optional(),
+});
+export type EnrollmentRequestInput = z.infer<typeof enrollmentRequestSchema>;
+
+export const rejectEnrollmentSchema = z.object({
+  reason: z.string().trim().max(300).optional(),
+});
+
+export const paymentInstructionsSchema = z.object({
+  payment_instructions: z.string().max(1000, "Payment instructions are too long."),
 });
 
 export const profileUpdateSchema = z.object({

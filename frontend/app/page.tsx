@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { CheckCircle2, X } from "lucide-react";
+import { X } from "lucide-react";
 import * as analyticsApi from "@/lib/api/analytics";
 import { Course, CourseCategory } from "@/lib/types";
 import { LandingFrame, LandingNav } from "@/components/layout/LandingChrome";
@@ -11,7 +11,6 @@ import { ArrowCircle, Button } from "@/components/ui/Button";
 import { Chip, StatusPill } from "@/components/ui/Badges";
 import { SegmentedControl, Tabs } from "@/components/ui/Tabs";
 import { Drawer } from "@/components/ui/Overlays";
-import { Input, Select } from "@/components/ui/FormControls";
 import { ProgressRing } from "@/components/data/Progress";
 import { BannerTheme, CourseBanner } from "@/components/domain/CourseBanners";
 import { VerifyForm } from "@/components/domain/CertificateAndReceipt";
@@ -141,18 +140,11 @@ export default function LandingPage() {
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [activeTrackId, setActiveTrackId] = useState("");
 
-  const [leadName, setLeadName] = useState("");
-  const [leadPhone, setLeadPhone] = useState("");
-  const [leadCourse, setLeadCourse] = useState("");
-  const [leadError, setLeadError] = useState("");
-  const [leadSubmitted, setLeadSubmitted] = useState(false);
-
   useEffect(() => {
-    if (catalog && !leadCourse) setLeadCourse(catalog.courses[0]?.id ?? "");
     if (catalog && !activeTrackId && LEARNING_TRACKS.length) {
       setActiveTrackId(LEARNING_TRACKS[0].id);
     }
-  }, [catalog, leadCourse, activeTrackId, LEARNING_TRACKS]);
+  }, [catalog, activeTrackId, LEARNING_TRACKS]);
 
   const filteredCourses = COURSES.filter((c) => {
     if (categoryFilter !== "All" && c.category !== categoryFilter) {
@@ -174,20 +166,6 @@ export default function LandingPage() {
   const activeTrack =
     LEARNING_TRACKS.find((t) => t.id === activeTrackId) ??
     LEARNING_TRACKS[0];
-
-  const handleLeadSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!leadName.trim() || !leadPhone.trim()) {
-      setLeadError("Please enter your full name and phone number.");
-      return;
-    }
-    if (leadPhone.replace(/\D/g, "").length < 10) {
-      setLeadError("Enter a valid Pakistani mobile number (e.g. 0300 4189201).");
-      return;
-    }
-    setLeadError("");
-    setLeadSubmitted(true);
-  };
 
   const drawerModules = selectedCourse
     ? MODULES.filter((m) => m.course_id === selectedCourse.id)
@@ -268,13 +246,13 @@ export default function LandingPage() {
 
             {/* ONE primary pill + underlined text link */}
             <div className="flex flex-wrap items-center gap-6 pt-1">
-              <a
-                href="#courses"
+              <Link
+                href={`/register?course=${COURSES[0]?.slug ?? ""}`}
                 className="group inline-flex items-center gap-3 rounded-pill bg-volt text-ink pl-6 pr-2 py-2 font-semibold text-[16px] active:scale-[0.97] transition-transform"
               >
-                <span>See the courses</span>
+                <span>Start your application</span>
                 <ArrowCircle tone="ink" size="md" rotateOnGroupHover />
-              </a>
+              </Link>
 
               <Link
                 href="/login"
@@ -644,78 +622,47 @@ export default function LandingPage() {
               ADMISSIONS DESK · JOHAR TOWN
             </span>
             <h2 className="font-display font-semibold text-[clamp(1.6rem,2.6vw,2.35rem)] leading-tight text-white">
-              Questions about fees or batch timings? Talk to the front desk.
+              Ready to join a batch? Create your account.
             </h2>
             <p className="text-[16px] text-white/85 max-w-[48ch]">
-              Leave your phone number and chosen track. Our admissions
-              coordinator calls back within one working day with instalment
-              dates and lab seat availability.
+              Request a student account, an admin approves it, then you can
+              browse courses and request enrolment — fees and instalments are
+              tracked inside your portal.
             </p>
           </div>
 
           <div className="lg:col-span-6">
-            {leadSubmitted ? (
-              <div className="rounded-panel bg-surface text-ink p-6 space-y-2">
-                <div className="inline-flex items-center gap-2 text-mint font-semibold text-[16px]">
-                  <CheckCircle2 size={20} strokeWidth={2} />
-                  <span>Request received</span>
-                </div>
-                <p className="text-[16px] text-text">
-                  Thanks, <strong>{leadName}</strong>. Our front desk will reach
-                  out to <strong>{leadPhone}</strong> with the next batch
-                  timings.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLeadSubmitted(false);
-                    setLeadName("");
-                    setLeadPhone("");
-                  }}
-                  className="text-[14px] font-semibold text-electric underline pt-1"
-                >
-                  Submit another enquiry
-                </button>
+            <div className="rounded-panel bg-surface text-ink p-6 sm:p-8 space-y-4">
+              <div>
+                <h3 className="font-heading text-[20px] font-semibold text-ink">
+                  How enrolment works
+                </h3>
+                <ol className="mt-3 space-y-2 text-[14px] text-muted">
+                  <li className="flex gap-2.5">
+                    <span className="font-bold text-electric">1.</span>
+                    Create your account — an admin reviews every request.
+                  </li>
+                  <li className="flex gap-2.5">
+                    <span className="font-bold text-electric">2.</span>
+                    Browse courses and request enrolment in a batch.
+                  </li>
+                  <li className="flex gap-2.5">
+                    <span className="font-bold text-electric">3.</span>
+                    Pay your fee — track every payment and receipt in your
+                    portal.
+                  </li>
+                </ol>
               </div>
-            ) : (
-              <form
-                onSubmit={handleLeadSubmit}
-                className="rounded-panel bg-surface text-ink p-5 sm:p-6 space-y-3.5"
-              >
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <Input
-                    label="Full name"
-                    value={leadName}
-                    onChange={(e) => setLeadName(e.target.value)}
-                    placeholder="Your full name"
-                  />
-                  <Input
-                    label="Phone number"
-                    type="tel"
-                    value={leadPhone}
-                    onChange={(e) => setLeadPhone(e.target.value)}
-                    placeholder="0300 4189201"
-                  />
-                </div>
-                <Select
-                  label="Course interest"
-                  value={leadCourse}
-                  onChange={(e) => setLeadCourse(e.target.value)}
-                  options={COURSES.map((c) => ({
-                    value: c.id,
-                    label: `${c.title} (${formatPKR(c.fee_pkr)})`,
-                  }))}
-                />
-                {leadError && (
-                  <p className="text-[14px] font-medium text-rose">
-                    {leadError}
-                  </p>
-                )}
-                <Button type="submit" variant="ink" fullWidth>
-                  Request callback from front desk
+              <Link href="/register" className="block">
+                <Button variant="ink" fullWidth size="lg">
+                  Create your student account
                 </Button>
-              </form>
-            )}
+              </Link>
+              <p className="text-[13px] text-muted text-center">
+                Questions about fees or timings? Message the admin from your
+                portal once your account is approved.
+              </p>
+            </div>
           </div>
         </div>
       </section>
@@ -867,19 +814,11 @@ export default function LandingPage() {
               </div>
             </div>
 
-            <Button
-              variant="volt"
-              fullWidth
-              onClick={() => {
-                setLeadCourse(selectedCourse.id);
-                setSelectedCourse(null);
-                document
-                  .getElementById("apply")
-                  ?.scrollIntoView({ behavior: "smooth" });
-              }}
-            >
-              Apply for {selectedCourse.title}
-            </Button>
+            <Link href={`/register?course=${selectedCourse.slug}`} className="block">
+              <Button variant="volt" fullWidth>
+                Apply for {selectedCourse.title}
+              </Button>
+            </Link>
           </div>
         )}
       </Drawer>

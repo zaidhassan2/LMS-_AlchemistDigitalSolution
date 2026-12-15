@@ -35,7 +35,7 @@ export async function listPaymentRequests(scope: Scope): Promise<PaymentRequest[
 
 export async function createPaymentRequest(
   scope: Scope,
-  input: { payment_id: string; amount_pkr: number; note?: string }
+  input: { payment_id: string; amount_pkr: number; note?: string; reference: string }
 ): Promise<PaymentRequest> {
   const res = await apiFetch<{ data: PaymentRequest }>("/payment-requests", {
     method: "POST",

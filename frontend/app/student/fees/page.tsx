@@ -13,6 +13,7 @@ import { Modal } from "@/components/ui/Overlays";
 import { ReceiptView } from "@/components/domain/CertificateAndReceipt";
 import { NotEnrolledNotice } from "@/components/domain/NotEnrolledNotice";
 import * as feesApi from "@/lib/api/fees";
+import * as enrollApi from "@/lib/api/enrollments";
 import { formatPKR } from "@/lib/utils";
 
 export default function StudentFeesPage() {
@@ -30,9 +31,18 @@ export default function StudentFeesPage() {
   const [requestOpen, setRequestOpen] = useState(false);
   const [selectedPaymentId, setSelectedPaymentId] = useState("");
   const [amount, setAmount] = useState("");
+  const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [instructions, setInstructions] = useState("");
+
+  useEffect(() => {
+    enrollApi
+      .getPaymentInstructions(scope)
+      .then(setInstructions)
+      .catch(() => setInstructions(""));
+  }, [scope]);
 
   const loadRequests = useCallback(() => {
     feesApi
@@ -69,6 +79,7 @@ export default function StudentFeesPage() {
       (p) => p.id === (paymentId ?? payableAccounts[0]?.id ?? payments[0]?.id)
     );
     setAmount(account && account.due_pkr > 0 ? String(account.due_pkr) : "");
+    setReference("");
     setNote("");
     setError("");
     setRequestOpen(true);
@@ -87,6 +98,11 @@ export default function StudentFeesPage() {
       setError(`Amount cannot exceed the outstanding due of ${formatPKR(account.due_pkr)}.`);
       return;
     }
+    const ref = reference.trim();
+    if (ref.length < 3 || ref.length > 80) {
+      setError("Enter the transaction/reference id (3–80 characters).");
+      return;
+    }
     setError("");
     setSubmitting(true);
     try {
@@ -94,6 +110,7 @@ export default function StudentFeesPage() {
         payment_id: selectedPaymentId,
         amount_pkr: amt,
         note: note.trim() || undefined,
+        reference: ref,
       });
       setRequestOpen(false);
       loadRequests();
@@ -211,6 +228,17 @@ export default function StudentFeesPage() {
         <DataTable columns={columns} rows={visiblePayments} rowKey={(p) => p.id} />
       </Widget>
 
+      <Widget title="How to pay">
+        {instructions.trim() ? (
+          <p className="text-[15px] text-ink whitespace-pre-wrap">{instructions}</p>
+        ) : (
+          <p className="text-[15px] text-muted">
+            The academy will share payment details — message the admin from
+            Messages if you need them now.
+          </p>
+        )}
+      </Widget>
+
       <Widget
         title="Payment requests"
         countText={`${requests.length} submitted`}
@@ -233,6 +261,7 @@ export default function StudentFeesPage() {
                   </p>
                   <p className="text-[13px] text-muted mt-0.5">
                     {r.created_at}
+                    {r.reference ? ` · Ref: ${r.reference}` : ""}
                     {r.note ? ` · ${r.note}` : ""}
                   </p>
                 </div>
@@ -272,6 +301,12 @@ export default function StudentFeesPage() {
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             error={error}
+          />
+          <Input
+            label="Transaction / reference ID"
+            value={reference}
+            onChange={(e) => setReference(e.target.value)}
+            placeholder="e.g. bank txn id, wallet ref…"
           />
           <Textarea
             label="Note (optional)"

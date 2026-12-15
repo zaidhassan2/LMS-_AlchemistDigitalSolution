@@ -39,6 +39,7 @@ import * as announcementsApi from "./api/announcements";
 import * as resourcesApi from "./api/resources";
 import * as attendanceApi from "./api/attendance";
 import * as registrationsApi from "./api/registrations";
+import * as enrollmentsApi from "./api/enrollments";
 import { NewBatchInput, RegisterStudentInput } from "./validation/schemas";
 import { LessonFormInput } from "./validation/lessons";
 import { AnnouncementFormInput } from "./api/announcements";
@@ -390,16 +391,20 @@ export function AppProvider({
   const [pendingDues, setPendingDues] = useState(0);
   const [pendingRegistrationsCount, setPendingRegistrationsCount] = useState(0);
 
-  // Pending registration requests — admin only, one lightweight call per
-  // refresh so the sidebar badge stays accurate after approve/reject.
+  // Pending review counts — admin only, one lightweight call per refresh so
+  // the sidebar badge stays accurate. Sums account + enrolment requests.
   const syncPendingRegistrations = () => {
     if (scopeRef.current.role !== "admin") {
       setPendingRegistrationsCount(0);
       return;
     }
-    registrationsApi
-      .listRegistrations(scopeRef.current, "pending")
-      .then((rows) => setPendingRegistrationsCount(rows.length))
+    Promise.all([
+      registrationsApi.listRegistrations(scopeRef.current, "pending"),
+      enrollmentsApi.adminListEnrollmentRequests(scopeRef.current, "pending"),
+    ])
+      .then(([accounts, enrolments]) =>
+        setPendingRegistrationsCount(accounts.length + enrolments.length)
+      )
       .catch(() => {});
   };
 

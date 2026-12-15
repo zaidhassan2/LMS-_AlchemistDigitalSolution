@@ -3,6 +3,7 @@ import { serviceClient } from "../lib/supabase";
 import { HttpError, type Role } from "../middleware/auth";
 import { displayDate } from "../utils/format";
 import { randomPassword } from "../utils/dates";
+import { createEnrollmentWithFee } from "./enrollments";
 import type {
   RegisterInstructorInput,
   RegisterPublicInput,
@@ -247,48 +248,16 @@ export async function registerStudent(
 
   const profile = await completeProfile(db, userId, input.full_name, input.phone);
 
-  const { count: lessonCount } = await db
-    .from("lessons")
-    .select("id", { count: "exact", head: true })
-    .eq("course_id", course.id);
-
-  const { error: enrErr } = await db.from("enrollments").insert({
+  await createEnrollmentWithFee(db, {
     student_id: userId,
     batch_id: batch.id,
     course_id: course.id,
-    level: "beginner",
-    lessons_total: lessonCount ?? 0,
     fee_plan:
       input.fee_plan === "full" ? "full_paid" : input.fee_plan === "installment" ? "installment" : "pending",
-  });
-  if (enrErr) throw new HttpError(500, "Could not enrol the student.");
-
-  await db.from("batches").update({ student_count: (batch.student_count ?? 0) + 1 }).eq("id", batch.id);
-
-  const totalFee = course.fee_pkr ?? 0;
-  const paidFirst = Math.min(input.first_payment_pkr, totalFee);
-  const due = Math.max(0, totalFee - paidFirst);
-  const { error: payErr } = await db.from("payments").insert({
-    student_id: userId,
-    batch_id: batch.id,
-    instalment_label:
-      input.fee_plan === "full" ? "Full fee" : `Instalment plan (${input.instalments_count}x)`,
-    amount_pkr: totalFee,
-    paid_pkr: paidFirst,
-    due_pkr: due,
-    due_date: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10),
-    paid_at: paidFirst > 0 ? new Date().toISOString() : null,
-    status: due === 0 ? "paid" : input.fee_plan === "pending" ? "pending_dues" : "installment_plan",
-  });
-  if (payErr) throw new HttpError(500, "Could not record the fee plan.");
-
-  await db.from("fee_plans").insert({
-    student_id: userId,
-    batch_id: batch.id,
-    course_id: course.id,
-    plan: input.fee_plan === "full" ? "full_paid" : input.fee_plan === "installment" ? "installment" : "pending",
-    total_pkr: totalFee,
     instalments_count: input.instalments_count,
+    course_fee_pkr: course.fee_pkr ?? 0,
+    batch_student_count: batch.student_count ?? 0,
+    first_payment_pkr: input.first_payment_pkr,
   });
 
   return { profile, temporary_password: tempPassword };

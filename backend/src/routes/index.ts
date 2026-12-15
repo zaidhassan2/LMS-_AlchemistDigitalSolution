@@ -10,6 +10,7 @@ import * as contentCtrl from "../controllers/content";
 import * as assessCtrl from "../controllers/assessments";
 import * as commsCtrl from "../controllers/comms";
 import * as regCtrl from "../controllers/registrations";
+import * as enrollCtrl from "../controllers/enrollments";
 import { bootstrap as bootstrapCtrl } from "../controllers/bootstrap";
 import { makeUpload, uploadErrorHandler } from "../middleware/upload";
 import * as uploadsCtrl from "../controllers/uploads";
@@ -43,6 +44,20 @@ router.get("/admin/registrations", requireAuth, requireRole("admin"), h(regCtrl.
 router.post("/admin/registrations/:id/approve", requireAuth, requireRole("admin"), h(regCtrl.approve));
 router.post("/admin/registrations/:id/reject", requireAuth, requireRole("admin"), h(regCtrl.reject));
 router.delete("/admin/registrations/:id", requireAuth, requireRole("admin"), h(regCtrl.remove));
+
+// ── Enrolment funnel: student catalog + requests, admin review ─────────────
+router.get("/catalog/courses", requireAuth, requireRole("student"), h(enrollCtrl.catalog));
+router.post("/enrollment-requests", authLimiter, requireAuth, requireRole("student"), h(enrollCtrl.createRequest));
+router.get("/enrollment-requests", requireAuth, requireRole("student"), h(enrollCtrl.myRequests));
+router.post("/enrollment-requests/:id/cancel", requireAuth, requireRole("student"), h(enrollCtrl.cancelRequest));
+
+router.get("/admin/enrollment-requests", requireAuth, requireRole("admin"), h(enrollCtrl.adminList));
+router.post("/admin/enrollment-requests/:id/approve", requireAuth, requireRole("admin"), h(enrollCtrl.adminApprove));
+router.post("/admin/enrollment-requests/:id/reject", requireAuth, requireRole("admin"), h(enrollCtrl.adminReject));
+
+router.get("/payment-instructions", requireAuth, h(enrollCtrl.getInstructions));
+router.get("/admin/settings/payment-instructions", requireAuth, requireRole("admin"), h(enrollCtrl.getInstructions));
+router.put("/admin/settings/payment-instructions", requireAuth, requireRole("admin"), h(enrollCtrl.putInstructions));
 router.get("/students", requireAuth, h(authCtrl.students));
 router.get("/profiles", requireAuth, h(authCtrl.profiles));
 router.patch("/profile", requireAuth, h(authCtrl.updateMyProfile));

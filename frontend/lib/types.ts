@@ -259,6 +259,7 @@ export type PaymentRequest = {
   instalment_label?: string;
   amount_pkr: number;
   note: string;
+  reference?: string;
   status: PaymentRequestStatus;
   created_at: string;
   reviewed_at?: string;

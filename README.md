@@ -54,6 +54,7 @@ RLS sits in Postgres: the API forwards the **user's JWT** on every normal query,
 - **Certificates:** random `FGL-YYYY-####` IDs, issued once per student+course, public verify exposes safe fields only (SECURITY DEFINER RPC).
 - **Transport:** helmet, strict CORS (frontend origin only), `trust proxy`, 1 MB JSON limit, global + stricter auth/verify/message rate limits, central error handler (no stack/SQL leaks), request-id logs without bodies.
 - **Rate limits on serverless:** the in-memory limiter is **per instance** — on Vercel each cold start gets a fresh counter, so it is a first line of defense only. Real protection comes from Supabase RLS/storage policies, the service-role boundary, and Supabase Auth's own limits.
+- **Enrolment funnel:** landing CTAs → `/register?course=<slug>` → account request (student/instructor) → **admin approves** (Admin → Requests → Accounts) → student **Browse courses** → enrolment request (batch + fee plan) → **admin approves** (Requests → Enrolment; atomic `approve_enrollment_request()` RPC creates enrollment + fee plan + unpaid payment + seat increment) → fee due in `/student/fees` → student submits payment request **with transaction reference** → admin approves → payment recorded. Admin walk-in registration (`/auth/register-student`) still works unchanged. Payment instructions are admin-editable (Admin → Settings) and shown on the student Fees page.
 - **Registration approval:** public signups (student or instructor) are created with `ban_duration` and `profiles.status='pending'` — they cannot sign in or call the API until an admin approves under **Admin → Requests** (`GET/POST /admin/registrations*`). Approve unbans + emails the user; reject keeps the ban + emails the reason; rejected requests can be deleted so the email can re-register. `requireAuth` returns `403 ACCOUNT_NOT_APPROVED` for any non-approved profile (defense in depth). Approval columns are trigger-guarded — users can never change their own status/role.
 - **Email:** `backend/src/services/mailer.ts` (nodemailer) sends the received/approved/rejected emails. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` — works with **Brevo SMTP** (SMTP key as password) or **Gmail app passwords**. Without SMTP the sends are skipped with a warning and the admin UI shows "Approved, but the email could not be sent".
 
@@ -223,6 +224,11 @@ All routes under `/api/v1`, `{ data, error }` envelope, Bearer JWT required unle
 | GET/POST | `/announcements…`, `/announcements/:id/read` | audience / author |
 | GET | `/notifications/unread` | any |
 | GET | `/analytics/admin`, `/analytics/instructor` | admin / instructor |
+| GET | `/catalog/courses` | student (published + batches + own flags) |
+| POST/GET | `/enrollment-requests`, `/enrollment-requests/:id/cancel` | student |
+| GET/POST | `/admin/enrollment-requests…/approve|reject` | admin |
+| GET | `/payment-instructions` | any authed |
+| GET/PUT | `/admin/settings/payment-instructions` | admin |
 | GET | `/batches…`, `/attendance…`, `/payments…` | scoped (Step 2) |
 
 ## Screenshots

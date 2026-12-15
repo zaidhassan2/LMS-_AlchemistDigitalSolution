@@ -114,6 +114,7 @@ export interface PaymentRequestDTO {
   instalment_label?: string;
   amount_pkr: number;
   note: string;
+  reference?: string;
   status: "pending" | "approved" | "declined";
   created_at: string;
   reviewed_at?: string;
@@ -129,6 +130,7 @@ function toPaymentRequestDTO(r: Record<string, unknown>): PaymentRequestDTO {
     instalment_label: (r.instalment_label as string) ?? undefined,
     amount_pkr: r.amount_pkr as number,
     note: (r.note as string) ?? "",
+    reference: (r.reference as string) ?? undefined,
     status: r.status as PaymentRequestDTO["status"],
     created_at: displayDate(r.created_at as string),
     reviewed_at: r.reviewed_at ? displayDate(r.reviewed_at as string) : undefined,
@@ -167,7 +169,7 @@ export async function listPaymentRequests(
 
 export async function createPaymentRequest(
   db: Db, userId: string,
-  input: { payment_id: string; amount_pkr: number; note?: string }
+  input: { payment_id: string; amount_pkr: number; note?: string; reference?: string }
 ): Promise<PaymentRequestDTO> {
   // The payment account must belong to the student and have enough due.
   const { data: p } = await db.from("payments")
@@ -182,6 +184,7 @@ export async function createPaymentRequest(
     student_id: userId,
     amount_pkr: input.amount_pkr,
     note: (input.note ?? "").trim(),
+    reference: (input.reference ?? "").trim(),
   }).select().single();
   if (error) throw new HttpError(500, "Could not submit payment request.");
   const { data: prof } = await db.from("profiles").select("full_name").eq("id", userId).maybeSingle();

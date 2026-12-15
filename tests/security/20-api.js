@@ -784,6 +784,145 @@ async function main() {
   }
   expect("unsupported method returns 404 JSON", await call("DELETE", "/health"), 404);
 
+  // ── Enrolment funnel ────────────────────────────────────────────────────
+  // student3 is enrolled in Data Analytics, NOT in MERN — used as the
+  // requester. All created rows are removed in doCleanup via cleanup[] hooks.
+  const erBase = { course_id: F.mern, batch_id: F.batchMern, fee_plan: "full" };
+
+  expect("student cannot request an unpublished course", await call("POST", "/enrollment-requests", {
+    token: T.student3, body: { ...erBase, course_id: F.uiuxDraft },
+  }), 404);
+  expect("student cannot request a batch of another course", await call("POST", "/enrollment-requests", {
+    token: T.student3, body: { ...erBase, batch_id: F.batchData },
+  }), 400);
+  expect("enrolled student cannot request own course", await call("POST", "/enrollment-requests", {
+    token: T.student3, body: { course_id: F.data, batch_id: F.batchData, fee_plan: "full" },
+  }), 409);
+
+  // Full-batch rejection: temporarily max out batchMern, then restore.
+  {
+    const bBefore = await svc(`/batches?id=eq.${F.batchMern}&select=capacity,student_count`);
+    const b = Array.isArray(bBefore.json) ? bBefore.json[0] : null;
+    if (b) {
+      await svc(`/batches?id=eq.${F.batchMern}`, {
+        method: "PATCH", prefer: "return=minimal",
+        body: { student_count: b.capacity },
+      });
+      cleanup.push(async () => {
+        await svc(`/batches?id=eq.${F.batchMern}`, {
+          method: "PATCH", prefer: "return=minimal",
+          body: { student_count: b.student_count },
+        });
+      });
+      expect("student cannot request a full batch", await call("POST", "/enrollment-requests", {
+        token: T.student3, body: erBase,
+      }), 409);
+      await svc(`/batches?id=eq.${F.batchMern}`, {
+        method: "PATCH", prefer: "return=minimal",
+        body: { student_count: b.student_count },
+      });
+    }
+  }
+
+  // Happy path: create → duplicate pending → list own → another student
+  // cannot see it → admin routes are admin-only.
+  let erId = null;
+  {
+    const created = await call("POST", "/enrollment-requests", {
+      token: T.student3, body: { ...erBase, note: "QA enrolment probe" },
+    });
+    expect("student can request enrolment", created, 201);
+    erId = created.json?.data?.id ?? null;
+    if (erId) {
+      cleanup.push(async () => {
+        await svc(`/enrollment_requests?id=eq.${erId}`, { method: "DELETE" });
+      });
+      expect("duplicate pending request is rejected", await call("POST", "/enrollment-requests", {
+        token: T.student3, body: { ...erBase, batch_id: F.batchMern },
+      }), 409);
+      const mine = await call("GET", "/enrollment-requests", { token: T.student3 });
+      record("student sees own enrolment request", (mine.json?.data ?? []).some((r) => r.id === erId), `status=${mine.status}`);
+      const other = await call("GET", "/enrollment-requests", { token: T.student2 });
+      record("other student cannot see the request", !(other.json?.data ?? []).some((r) => r.id === erId), `status=${other.status}`);
+      expect("non-admin cannot list enrolment requests", await call("GET", "/admin/enrollment-requests", { token: T.student }), 403);
+      expect("non-admin cannot approve enrolment requests", await call("POST", `/admin/enrollment-requests/${erId}/approve`, { token: T.student, body: {} }), 403);
+
+      // Admin approve → enrollment + unpaid payment created exactly once.
+      const bBefore = await svc(`/batches?id=eq.${F.batchMern}&select=student_count`);
+      const countBefore = Array.isArray(bBefore.json) ? bBefore.json[0]?.student_count : null;
+      const enrBefore = await svc(`/enrollments?student_id=eq.${U.student3}&course_id=eq.${F.mern}&select=id`);
+      const enrCountBefore = Array.isArray(enrBefore.json) ? enrBefore.json.length : 0;
+
+      const okApprove = await call("POST", `/admin/enrollment-requests/${erId}/approve`, { token: T.admin, body: {} });
+      expect("admin approve enrolment succeeds", okApprove, 200);
+
+      const enrAfter = await svc(`/enrollments?student_id=eq.${U.student3}&course_id=eq.${F.mern}&select=id`);
+      const enrRows = Array.isArray(enrAfter.json) ? enrAfter.json : [];
+      record("approve created exactly one enrollment", enrRows.length === enrCountBefore + 1, `before=${enrCountBefore} after=${enrRows.length}`);
+      const pays = await svc(`/payments?student_id=eq.${U.student3}&batch_id=eq.${F.batchMern}&select=id,paid_pkr,due_pkr,status&order=created_at.desc&limit=1`);
+      const pay = Array.isArray(pays.json) ? pays.json[0] : null;
+      record("approve created an unpaid payment", Boolean(pay) && pay.paid_pkr === 0 && pay.due_pkr > 0, JSON.stringify(pay).slice(0, 160));
+      const bAfter = await svc(`/batches?id=eq.${F.batchMern}&select=student_count`);
+      const countAfter = Array.isArray(bAfter.json) ? bAfter.json[0]?.student_count : null;
+      record("student_count incremented exactly once", countAfter === (countBefore ?? 0) + 1, `before=${countBefore} after=${countAfter}`);
+
+      // Second approve must not double-enrol.
+      expect("second approve is rejected (not pending)", await call("POST", `/admin/enrollment-requests/${erId}/approve`, { token: T.admin, body: {} }), 409);
+      const enrFinal = await svc(`/enrollments?student_id=eq.${U.student3}&course_id=eq.${F.mern}&select=id`);
+      record("double approve did not duplicate enrollment", Array.isArray(enrFinal.json) && enrFinal.json.length === enrRows.length, `count=${enrFinal.json?.length}`);
+
+      cleanup.push(async () => {
+        await svc(`/payments?student_id=eq.${U.student3}&batch_id=eq.${F.batchMern}`, { method: "DELETE" });
+        await svc(`/fee_plans?student_id=eq.${U.student3}&course_id=eq.${F.mern}`, { method: "DELETE" });
+        await svc(`/enrollments?student_id=eq.${U.student3}&course_id=eq.${F.mern}`, { method: "DELETE" });
+        await svc(`/batches?id=eq.${F.batchMern}`, {
+          method: "PATCH", prefer: "return=minimal",
+          body: { student_count: countBefore ?? 0 },
+        });
+      });
+    }
+  }
+
+  // Rejected request creates nothing.
+  {
+    const created = await call("POST", "/enrollment-requests", {
+      token: T.student3, body: { ...erBase, batch_id: F.batchUiux, course_id: F.uiux },
+    });
+    const rid = created.json?.data?.id;
+    if (rid) {
+      cleanup.push(async () => { await svc(`/enrollment_requests?id=eq.${rid}`, { method: "DELETE" }); });
+      expect("admin reject enrolment succeeds", await call("POST", `/admin/enrollment-requests/${rid}/reject`, {
+        token: T.admin, body: { reason: "QA rejection" },
+      }), 200);
+      const chk = await svc(`/enrollments?student_id=eq.${U.student3}&course_id=eq.${F.uiux}&select=id`);
+      record("rejected request created no enrollment", Array.isArray(chk.json) && chk.json.length === 0, `count=${chk.json?.length}`);
+    }
+  }
+
+  // Students can always message admins — even before enrolment.
+  expect("student can message admin", await call("POST", "/conversations", {
+    token: T.student3, body: { recipient_id: U.admin },
+  }), 200);
+
+  // Payment instructions: admin-only write.
+  expect("student cannot write payment instructions", await call("PUT", "/admin/settings/payment-instructions", {
+    token: T.student, body: { payment_instructions: "hack" },
+  }), 403);
+  {
+    const r = await call("PUT", "/admin/settings/payment-instructions", {
+      token: T.admin, body: { payment_instructions: "QA instructions" },
+    });
+    expect("admin can write payment instructions", r, 200);
+    const pub = await call("GET", "/payment-instructions", { token: T.student });
+    record("student reads payment instructions", pub.json?.data?.payment_instructions === "QA instructions", pub.text?.slice(0, 120));
+    cleanup.push(async () => {
+      await svc(`/academy_settings?id=eq.true`, {
+        method: "PATCH", prefer: "return=minimal",
+        body: { payment_instructions: "" },
+      });
+    });
+  }
+
   // ── Headers / CORS ──────────────────────────────────────────────────────
   r = await call("GET", "/health");
   record("x-powered-by header is hidden", !r.headers.has("x-powered-by"), "x-powered-by absent");

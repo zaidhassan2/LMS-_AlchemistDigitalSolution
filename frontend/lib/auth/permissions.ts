@@ -28,6 +28,7 @@ export type Permission =
   | "message:send"
   | "analytics:view"
   | "portal:view"
+  | "enrollment:request"
   | "profile:edit-own"
   | "receipt:download";
 
@@ -75,6 +76,7 @@ const INSTRUCTOR: Permission[] = [
 
 const STUDENT: Permission[] = [
   "portal:view",
+  "enrollment:request",
   "certificate:view-own",
   "message:send",
   "profile:edit-own",
@@ -127,6 +129,7 @@ export const NAV_BY_ROLE: Record<Role, NavSpec[]> = {
   student: [
     { permission: "portal:view", href: "/student", label: "Dashboard" },
     { permission: "portal:view", href: "/student/classes", label: "My Classes" },
+    { permission: "enrollment:request", href: "/student/browse", label: "Browse courses" },
     { permission: "portal:view", href: "/student/schedule", label: "Schedule" },
     { permission: "portal:view", href: "/student/assignments", label: "Assignments" },
     { permission: "portal:view", href: "/student/fees", label: "Fees" },

@@ -1,15 +1,17 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { registerAccountSchema } from "@/lib/validation/schemas";
 import * as authApi from "@/lib/api/auth";
+import * as analyticsApi from "@/lib/api/analytics";
 import { Input, Textarea } from "@/components/ui/FormControls";
 import { Button } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/Tabs";
+import { StatusPill } from "@/components/ui/Badges";
 
 function RegisterForm() {
   const router = useRouter();
@@ -23,11 +25,39 @@ function RegisterForm() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [role, setRole] = useState<"student" | "instructor">("student");
   const [note, setNote] = useState("");
+  const [courseTitle, setCourseTitle] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
+
+  const courseSlug = searchParams.get("course");
+
+  // ?course=<slug> from the landing page — show an "Applying for" chip and
+  // prepend the interest line to the signup note.
+  useEffect(() => {
+    if (!courseSlug) return;
+    let cancelled = false;
+    analyticsApi
+      .getPublicCatalog()
+      .then((cat) => {
+        if (cancelled) return;
+        const c = cat.courses.find((x) => x.slug === courseSlug);
+        if (c) setCourseTitle(c.title);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [courseSlug]);
+
+  const effectiveNote = () => {
+    const base = note.trim();
+    if (!courseTitle) return base || undefined;
+    const prefix = `Interested in: ${courseTitle}`;
+    return base ? `${prefix} — ${base}` : prefix;
+  };
 
   const setError = (key: string) => (msg: string) =>
     setErrors((prev) => ({ ...prev, [key]: msg }));
@@ -44,7 +74,7 @@ function RegisterForm() {
       password,
       confirm_password: confirmPassword,
       role,
-      note: note || undefined,
+      note: effectiveNote(),
     });
     if (!parsed.success) {
       const next: Record<string, string> = {};
@@ -165,6 +195,13 @@ function RegisterForm() {
                   <p className="text-[14px] font-semibold text-ink">
                     I want to join as
                   </p>
+                  {courseTitle && (
+                    <div>
+                      <StatusPill tone="electric">
+                        Applying for: {courseTitle}
+                      </StatusPill>
+                    </div>
+                  )}
                   <SegmentedControl
                     value={role}
                     onChange={setRole}
