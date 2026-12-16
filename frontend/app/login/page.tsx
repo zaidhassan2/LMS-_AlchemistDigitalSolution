@@ -17,6 +17,16 @@ const ROLE_HOME: Record<Role, string> = {
   admin: "/admin",
 };
 
+// Demo/seeded accounts — all share ONE password. Fill in DEMO_PASSWORD with
+// the seed password (SEED_PASSWORD used when running scripts/seed.ts); the
+// password row is hidden until it is set here.
+const DEMO_PASSWORD = "";
+const DEMO_ACCOUNTS: { role: string; email: string }[] = [
+  { role: "Admin", email: "admin@forgeline.test" },
+  { role: "Instructor", email: "instructor@forgeline.test" },
+  { role: "Student", email: "student@forgeline.test" },
+];
+
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -183,6 +193,32 @@ function LoginForm() {
                 {submitting ? "Signing in…" : "Sign in"}
               </Button>
             </form>
+
+            <div className="rounded-row bg-canvas border border-line p-4 space-y-2.5">
+              <p className="text-[13px] font-semibold text-ink">
+                Demo accounts
+              </p>
+              <ul className="space-y-1.5">
+                {DEMO_ACCOUNTS.map((a) => (
+                  <li key={a.email} className="flex items-center justify-between gap-3 text-[13px]">
+                    <span className="text-muted">{a.role}</span>
+                    <button
+                      type="button"
+                      onClick={() => setEmail(a.email)}
+                      className="font-semibold text-electric hover:underline truncate"
+                    >
+                      {a.email}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {DEMO_PASSWORD && (
+                <p className="text-[12px] text-muted pt-1 border-t border-line">
+                  Password for all demo accounts:{" "}
+                  <span className="font-semibold text-ink">{DEMO_PASSWORD}</span>
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="pt-6 mt-6 border-t border-line flex flex-wrap items-center justify-between gap-3 text-[14px]">
