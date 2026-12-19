@@ -13,6 +13,13 @@ function useFocusTrap(isOpen: boolean, onClose: () => void) {
 
     const focusFirst = () => {
       if (!el) return;
+      const field = el.querySelector<HTMLElement>(
+        'input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled])'
+      );
+      if (field) {
+        field.focus();
+        return;
+      }
       const focusable = el.querySelectorAll<HTMLElement>(
         'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
       );

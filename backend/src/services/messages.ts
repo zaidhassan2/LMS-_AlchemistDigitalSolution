@@ -223,3 +223,23 @@ export async function unreadMessageCount(db: Db, userId: string): Promise<number
   }
   return total;
 }
+
+// Profiles the caller is allowed to start a conversation with — same rules
+// as canMessage, evaluated per candidate.
+export async function listMessagePeers(db: Db, role: Role, userId: string) {
+  let q = db.from("profiles").select("*").neq("id", userId);
+  if (role === "student") q = q.in("role", ["instructor", "admin"]);
+  else if (role === "instructor") q = q.in("role", ["student", "admin"]);
+  const { data: candidates, error } = await q;
+  if (error) throw error;
+
+  const { toProfileDTO } = await import("./students");
+  const out = [];
+  for (const p of candidates ?? []) {
+    try {
+      await canMessage(db, role, userId, p.id as string);
+      out.push(toProfileDTO(p));
+    } catch { /* not messageable */ }
+  }
+  return out;
+}
